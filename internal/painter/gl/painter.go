@@ -65,9 +65,21 @@ type painter struct {
 	blurKernelTex           Texture // cached 1D kernel texture on GPU
 	blurKernelTexValid      bool    // whether blurKernelTex has been allocated
 	blurKernelRadius        float32 // radius the current kernel texture was built for
+	fbWidth                 int     // current framebuffer width in pixels
 	fbHeight                int     // current framebuffer height in pixels
 	maxTextureSize          int
 	clippedTextTextures     map[*canvas.Text]clippedTextTexture
+	videoTargets            map[*canvas.GLVideo]*videoTarget // per-object FBO + texture for GLVideo objects
+}
+
+// videoTarget holds the offscreen framebuffer and its colour texture that a
+// GLVideo's renderer draws into, along with the pixel size they were allocated
+// for so we can reallocate when the object is resized.
+type videoTarget struct {
+	fbo    uint32
+	tex    uint32
+	width  int
+	height int
 }
 
 // Declare conformity to Painter interface
@@ -88,6 +100,9 @@ func (p *painter) Free(obj fyne.CanvasObject) {
 	// program - and reset its animation clock - every single frame.
 	if text, ok := obj.(*canvas.Text); ok {
 		p.freeClippedTextTexture(text)
+	}
+	if video, ok := obj.(*canvas.GLVideo); ok {
+		p.freeVideoTarget(video)
 	}
 	p.freeTexture(obj)
 }
@@ -120,6 +135,7 @@ func (p *painter) SetFrameBufferScale(scale float32) {
 
 func (p *painter) SetOutputSize(width, height int) {
 	p.ctx.Viewport(0, 0, width, height)
+	p.fbWidth = width
 	p.fbHeight = height
 	p.logError()
 }
