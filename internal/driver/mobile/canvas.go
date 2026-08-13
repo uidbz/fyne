@@ -47,6 +47,7 @@ type canvas struct {
 	touched        map[int]mobile.Touchable
 	windowHead     *fyne.Container
 	windowHeadBox  *fyne.Container // the head itself, which windowHead is or holds inside padding
+	fullscreen     bool
 
 	dragOffset     fyne.Position
 	dragStart      fyne.Position
