@@ -54,7 +54,7 @@ type painter struct {
 	maxTextureSize      int
 	pixScale            float32 // pre-calculate scale*texScale for each draw
 	programs            *programs
-	shaderPrograms      map[string]*shaderState          // lazily compiled programs for user shaders, keyed by Shader.Name
+	shaderPrograms      map[string]*shaderState // lazily compiled programs for user shaders, keyed by Shader.Name
 	texScale            float32
 	videoTargets        map[*canvas.GLVideo]*videoTarget // per-object FBO + texture for GLVideo objects
 }
