@@ -26,6 +26,11 @@ type glCanvas struct {
 	padded  bool
 	size    fyne.Size
 
+	// dragPreview is drawn above everything else while an in-process drag is
+	// over this window. It is not part of the object trees, so it takes no
+	// part in hit testing.
+	dragPreview *dragPreview
+
 	onTypedRune func(rune)
 	onTypedKey  func(*fyne.KeyEvent)
 	onKeyDown   func(*fyne.KeyEvent)
@@ -275,6 +280,12 @@ func (c *glCanvas) paint(size fyne.Size) {
 		}
 	}
 	c.WalkTrees(paint, afterPaint)
+
+	if c.dragPreview != nil && size.Width > 0 && size.Height > 0 {
+		c.Painter().StopClipping()
+		c.dragPreview.paint(c, size)
+	}
+
 	// The painter batches text and plain rectangles, so the tail of the tree can
 	// still be sitting in a queue when the walk ends.
 	if p, ok := c.Painter().(interface{ FlushGlyphs() }); ok {

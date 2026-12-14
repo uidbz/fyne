@@ -40,5 +40,6 @@ func (*gLDriver) pollEvents() {
 }
 
 func (*gLDriver) Terminate() {
+	shutdownDnd()
 	glfw.Terminate()
 }

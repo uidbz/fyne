@@ -3,6 +3,13 @@
 This file lists the main changes with each version of the Fyne toolkit.
 More detailed release notes can be found on the [releases page](https://github.com/fyne-io/fyne/releases). 
 
+## Unreleased
+
+### Added
+
+* Drag and drop API (#142): the new `fyne.DragSource`, `fyne.DropTarget` and `fyne.DropHoverable` interfaces move text, files and custom MIME formats between widgets and windows, and files dropped from other applications reach DropTargets (`Window.SetOnDropped` still receives files no DropTarget accepts)
+
+
 ## 2.8.4 - 5 Dec 2026
 
 ### Changed
