@@ -63,8 +63,8 @@ func decideRepaint(visible, ready bool, checkDirtyAndClear func() bool) bool {
 
 func (d *gLDriver) drawSingleFrame() {
 	refreshed := false
-	for _, win := range d.windowList() {
-		w := win.(*window)
+	for _, win := range d.AllWindows() {
+		w, _ := win.(*window)
 		if w.closing {
 			continue
 		}
@@ -102,9 +102,13 @@ func (*gLDriver) applyThemeToWindow(w fyne.Window) {
 	}
 }
 
-func (d *gLDriver) runGL() {
+func (d *gLDriver) runGL() (quitEarly bool) {
 	if !running.CompareAndSwap(false, true) {
-		return // Run was called twice.
+		return false
+	}
+	if d.quitBeforeRun {
+		running.Store(false)
+		return true
 	}
 
 	d.init()
@@ -136,10 +140,6 @@ func (d *gLDriver) runGL() {
 		case <-d.done:
 			eventTick.Stop()
 			d.Terminate()
-			l := fyne.CurrentApp().Lifecycle().(*app.Lifecycle)
-			if f := l.OnStopped(); f != nil {
-				l.QueueEvent(f)
-			}
 
 			// as we are shutting down make sure we drain the pending funcQueue and close it out.
 			for len(funcQueue.Out()) > 0 {
@@ -150,7 +150,12 @@ func (d *gLDriver) runGL() {
 			}
 			drained.Store(true)
 			funcQueue.Close()
-			return
+
+			l, _ := fyne.CurrentApp().Lifecycle().(*app.Lifecycle)
+			if f := l.OnStopped(); f != nil {
+				l.QueueEvent(f)
+			}
+			return false
 		case f := <-funcQueue.Out():
 			f.f()
 			if f.done != nil {
@@ -159,7 +164,7 @@ func (d *gLDriver) runGL() {
 		case <-eventTick.C:
 			d.pollEvents()
 			for i := 0; i < len(d.windows); i++ {
-				w := d.windows[i].(*window)
+				w, _ := d.windows[i].(*window)
 				w.ensurePositionProcessed()
 
 				if w.viewport == nil {
@@ -243,10 +248,14 @@ func updateGLContext(w *window) {
 	canvas := w.canvas
 	size := canvas.Size()
 
-	// w.width and w.height are not correct if we are maximised, so figure from canvas
-	winWidth := float32(scale.ToScreenCoordinate(canvas, size.Width)) * canvas.texScale
-	winHeight := float32(scale.ToScreenCoordinate(canvas, size.Height)) * canvas.texScale
+	// On X11 the framebuffer size is a live query and may differ from the canvas
+	// until the resize callback has run, so pass the real drawable size.
+	fbWidth, fbHeight := w.viewport.GetFramebufferSize()
+	if fbWidth <= 0 || fbHeight <= 0 {
+		fbWidth = int(float32(scale.ToScreenCoordinate(canvas, size.Width)) * canvas.texScale)
+		fbHeight = int(float32(scale.ToScreenCoordinate(canvas, size.Height)) * canvas.texScale)
+	}
 
 	canvas.Painter().SetFrameBufferScale(canvas.texScale)
-	canvas.Painter().SetOutputSize(int(winWidth), int(winHeight))
+	canvas.Painter().SetOutputSize(fbWidth, fbHeight)
 }

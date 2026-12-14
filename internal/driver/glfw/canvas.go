@@ -97,8 +97,8 @@ func (c *glCanvas) PixelCoordinateForPosition(pos fyne.Position) (x, y int) {
 
 func (c *glCanvas) Resize(size fyne.Size) {
 	// This might not be the ideal solution, but it effectively avoid the first frame to be blurry due to the
-	// rounding of the size to the loower integer when scale == 1. It does not affect the other cases as far as we tested.
-	// This can easily be seen with fyne/cmd/hello and a scale == 1 as the text will happear blurry without the following line.
+	// rounding of the size to the lower integer when scale == 1. It does not affect the other cases as far as we tested.
+	// This can easily be seen with fyne/cmd/hello and a scale == 1 as the text will appear blurry without the following line.
 	var nearestSize fyne.Size
 	if c.scale == 1 {
 		nearestSize = fyne.NewSize(float32(math.Ceil(float64(size.Width))), float32(math.Ceil(float64(size.Height))))
@@ -137,7 +137,7 @@ func (c *glCanvas) Scale() float32 {
 func (c *glCanvas) SetContent(content fyne.CanvasObject) {
 	newSize := internal.MaxSizes(c.size, c.canvasSize(content.MinSize()))
 
-	c.setContent(content)
+	c.applyContent(content)
 
 	c.Resize(newSize)
 	c.SetDirty()
@@ -166,7 +166,7 @@ func (c *glCanvas) SetPadded(padded bool) {
 }
 
 func (c *glCanvas) reloadScale() {
-	w := c.context.(*window)
+	w, _ := c.context.(*window)
 	windowVisible := w.visible
 	if !windowVisible {
 		return
@@ -186,6 +186,11 @@ func (c *glCanvas) ToggleMenu() {
 	if c.menu != nil {
 		c.menu.(*MenuBar).Toggle()
 	}
+}
+
+func (c *glCanvas) applyContent(content fyne.CanvasObject) {
+	c.content = content
+	c.SetContentTreeAndFocusMgr(content)
 }
 
 func (c *glCanvas) buildMenu(w *window, m *fyne.MainMenu) {
@@ -246,7 +251,7 @@ func (c *glCanvas) paint(size fyne.Size) {
 
 	paint := func(node *common.RenderCacheNode, pos fyne.Position) {
 		obj := node.Obj()
-		if driver.IsClip(obj) {
+		if node.IsClip() {
 			inner := clips.Push(pos, obj.Size())
 			c.Painter().StartClipping(inner.Rect())
 		}
@@ -256,7 +261,7 @@ func (c *glCanvas) paint(size fyne.Size) {
 		c.Painter().Paint(obj, pos, size, clips.Top())
 	}
 	afterPaint := func(node *common.RenderCacheNode, pos fyne.Position) {
-		if driver.IsClip(node.Obj()) {
+		if node.IsClip() {
 			clips.Pop()
 			if top := clips.Top(); top != nil {
 				c.Painter().StartClipping(top.Rect())
@@ -270,11 +275,11 @@ func (c *glCanvas) paint(size fyne.Size) {
 		}
 	}
 	c.WalkTrees(paint, afterPaint)
-}
-
-func (c *glCanvas) setContent(content fyne.CanvasObject) {
-	c.content = content
-	c.SetContentTreeAndFocusMgr(content)
+	// The painter batches text and plain rectangles, so the tail of the tree can
+	// still be sitting in a queue when the walk ends.
+	if p, ok := c.Painter().(interface{ FlushGlyphs() }); ok {
+		p.FlushGlyphs()
+	}
 }
 
 func (c *glCanvas) setMenuOverlay(b fyne.CanvasObject) {
@@ -302,6 +307,6 @@ func newCanvas() *glCanvas {
 	c := &glCanvas{scale: 1.0, texScale: 1.0, padded: true}
 	connectKeyboard(c)
 	c.Initialize(c, c.overlayChanged)
-	c.setContent(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.applyContent(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
 	return c
 }

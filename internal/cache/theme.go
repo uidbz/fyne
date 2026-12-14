@@ -22,11 +22,14 @@ type overrideScope struct {
 // This should be used sparingly to avoid a jarring user experience.
 // If the object is a container it will theme the children, if it is a canvas primitive it will do nothing.
 //
+// It returns the ID of the new scope that caches key by.
+//
 // Since: 2.5
-func OverrideTheme(o fyne.CanvasObject, th fyne.Theme) {
+func OverrideTheme(o fyne.CanvasObject, th fyne.Theme) string {
 	id := overrideCount.Add(1)
 	s := &overrideScope{th: th, cacheID: strconv.Itoa(int(id))}
-	overrideTheme(o, s)
+	overrideThemeWithScope(o, s)
+	return s.cacheID
 }
 
 func OverrideThemeMatchingScope(o, parent fyne.CanvasObject) bool {
@@ -35,7 +38,7 @@ func OverrideThemeMatchingScope(o, parent fyne.CanvasObject) bool {
 		return false
 	}
 
-	overrideTheme(o, scope)
+	overrideThemeWithScope(o, scope)
 	return true
 }
 
@@ -59,11 +62,11 @@ func WidgetTheme(o fyne.CanvasObject) fyne.Theme {
 
 func overrideContainer(c *fyne.Container, s *overrideScope) {
 	for _, o := range c.Objects {
-		overrideTheme(o, s)
+		overrideThemeWithScope(o, s)
 	}
 }
 
-func overrideTheme(o fyne.CanvasObject, s *overrideScope) {
+func overrideThemeWithScope(o fyne.CanvasObject, s *overrideScope) {
 	if _, ok := o.(interface{ SetDeviceIsMobile(bool) }); ok { // ThemeOverride without the import loop
 		return // do not apply this theme over a new scope
 	}
@@ -88,6 +91,6 @@ func overrideWidget(w fyne.Widget, s *overrideScope) {
 	}
 
 	for _, o := range r.Objects() {
-		overrideTheme(o, s)
+		overrideThemeWithScope(o, s)
 	}
 }

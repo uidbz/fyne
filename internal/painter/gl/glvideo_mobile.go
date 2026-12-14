@@ -57,7 +57,7 @@ func (p *painter) drawGLVideo(v *canvas.GLVideo, pos fyne.Position, frame fyne.S
 	// mpv leaves its own FBO bound and the viewport changed; restore the window
 	// framebuffer (0 on an EGL window surface) and viewport for scene drawing.
 	p.glctx().BindFramebuffer(gl.FramebufferTarget, gl.Framebuffer{})
-	p.ctx.Viewport(0, 0, p.fbWidth, p.fbHeight)
+	p.ctx.Viewport(0, p.viewportOffsetY, p.viewportWidth, p.viewportHeight)
 
 	p.drawTextureRegion(Texture{Value: target.tex}, drawPos, drawSize, frame)
 }

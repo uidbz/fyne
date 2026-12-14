@@ -3,6 +3,7 @@ package software_test
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"runtime"
 	"testing"
 
@@ -14,6 +15,8 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func makeTestImage(w, h int) image.Image {
@@ -524,6 +527,21 @@ func TestPainter_paintRaster(t *testing.T) {
 	test.AssertImageMatches(t, "draw_raster.png", target)
 }
 
+func TestPainter_paintRaster_offsetBounds(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(2, 3, 52, 53)) // a tile cut out of a larger sheet
+	draw.Draw(src, src.Bounds(), internalTest.NewCheckedImage(50, 50, 5, 5), image.Point{}, draw.Src)
+	img := canvas.NewRasterFromImage(src)
+
+	c := test.NewCanvas()
+	c.SetPadded(false)
+	c.SetContent(img)
+	c.Resize(fyne.NewSize(50, 50))
+	p := software.NewPainter()
+
+	target := p.Paint(c)
+	test.AssertImageMatches(t, "draw_raster_offset_bounds.png", target)
+}
+
 func TestPainter_paintRaster_scaled(t *testing.T) {
 	img := canvas.NewRasterWithPixels(func(x, y, _, _ int) color.Color {
 		x = x / 5
@@ -581,6 +599,21 @@ func TestPainter_paintRectangle_clipped(t *testing.T) {
 	p := software.NewPainter()
 
 	test.AssertImageMatches(t, "draw_rect_clipped.png", p.Paint(c))
+}
+
+func TestPainter_paintRectangle_nilFill(t *testing.T) {
+	test.ApplyTheme(t, test.Theme())
+	bg := canvas.NewRectangle(color.NRGBA{R: 200, G: 0, B: 0, A: 255})
+
+	c := test.NewCanvas()
+	c.SetContent(bg)
+	c.Resize(fyne.NewSize(50, 50))
+	p := software.NewPainter()
+	want := p.Paint(c)
+
+	c.SetContent(container.NewStack(bg, canvas.NewRectangle(nil)))
+	c.Resize(fyne.NewSize(50, 50))
+	assert.Equal(t, want, p.Paint(c))
 }
 
 func TestPainter_paintRectangle_stroke(t *testing.T) {

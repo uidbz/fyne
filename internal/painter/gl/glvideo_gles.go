@@ -57,7 +57,7 @@ func (p *painter) drawGLVideo(v *canvas.GLVideo, pos fyne.Position, frame fyne.S
 
 	// Restore Fyne's framebuffer and viewport; the renderer will have changed both.
 	gl.BindFramebuffer(gl.FRAMEBUFFER, uint32(prevFBO))
-	p.ctx.Viewport(0, 0, p.fbWidth, p.fbHeight)
+	p.ctx.Viewport(0, p.viewportOffsetY, p.viewportWidth, p.viewportHeight)
 
 	p.drawTextureRegion(Texture(target.tex), drawPos, drawSize, frame, canvas.ImageFillStretch, 1, 0, 0, 0)
 }

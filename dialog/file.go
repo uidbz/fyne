@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -26,6 +26,7 @@ import (
 // Since: 2.5
 type ViewLayout int
 
+// Known values for [ViewLayout].
 const (
 	defaultView ViewLayout = iota
 	ListView
@@ -281,7 +282,7 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 		}
 
 		if f.file.save {
-			callback := f.file.callback.(func(fyne.URIWriteCloser, error))
+			callback, _ := f.file.callback.(func(fyne.URIWriteCloser, error))
 			name := f.fileName.(*widget.Entry).Text
 			location, _ := storage.Child(f.dir, name)
 
@@ -315,14 +316,14 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 					}
 				}, f.file.parent)
 		} else if f.selected != nil {
-			callback := f.file.callback.(func(fyne.URIReadCloser, error))
+			callback, _ := f.file.callback.(func(fyne.URIReadCloser, error))
 			f.win.Hide()
 			if f.file.onClosedCallback != nil {
 				f.file.onClosedCallback(true)
 			}
 			callback(storage.Reader(f.selected))
 		} else if f.file.isDirectory() {
-			callback := f.file.callback.(func(fyne.ListableURI, error))
+			callback, _ := f.file.callback.(func(fyne.ListableURI, error))
 			f.win.Hide()
 			if f.file.onClosedCallback != nil {
 				f.file.onClosedCallback(true)
@@ -467,13 +468,8 @@ func (f *fileDialog) refreshDir(dir fyne.ListableURI) {
 	if parent != nil {
 		toSort = icons[1:]
 	}
-	sort.Slice(toSort, func(i, j int) bool {
-		if parent != nil { // avoiding the parent in [0]
-			i++
-			j++
-		}
-
-		return strings.ToLower(icons[i].Name()) < strings.ToLower(icons[j].Name())
+	slices.SortFunc(toSort, func(a, b fyne.URI) int {
+		return strings.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name()))
 	})
 	f.data = icons
 
@@ -717,6 +713,9 @@ func showFile(file *FileDialog) *fileDialog {
 //
 // Since: 2.6
 func (f *FileDialog) Dismiss() {
+	if f.dialog == nil {
+		return
+	}
 	f.dialog.dismiss.OnTapped()
 }
 
@@ -724,6 +723,9 @@ func (f *FileDialog) Dismiss() {
 //
 // Since: 2.1
 func (f *FileDialog) MinSize() fyne.Size {
+	if f.dialog == nil { // the popup is only created on Show
+		return fyne.NewSquareSize(1)
+	}
 	return f.dialog.win.MinSize()
 }
 
@@ -750,6 +752,9 @@ func (f *FileDialog) Show() {
 
 // Refresh causes this dialog to be updated
 func (f *FileDialog) Refresh() {
+	if f.dialog == nil {
+		return
+	}
 	f.dialog.win.Refresh()
 }
 

@@ -68,6 +68,11 @@ func (p *preferences) resetSavedRecently() {
 }
 
 func (p *preferences) save() error {
+	p.prefLock.Lock()
+	p.savedRecently = true
+	p.prefLock.Unlock()
+	defer p.resetSavedRecently()
+
 	storage, err := p.storageWriter()
 	if err != nil {
 		return err
@@ -76,11 +81,6 @@ func (p *preferences) save() error {
 }
 
 func (p *preferences) saveToStorage(writer writeSyncCloser) error {
-	p.prefLock.Lock()
-	p.savedRecently = true
-	p.prefLock.Unlock()
-	defer p.resetSavedRecently()
-
 	defer writer.Close()
 	encode := json.NewEncoder(writer)
 
@@ -171,20 +171,20 @@ func convertLists(values map[string]any) {
 			case bool:
 				bools := make([]bool, len(items))
 				for i, item := range items {
-					bools[i] = item.(bool)
+					bools[i], _ = item.(bool)
 				}
 				values[k] = bools
 			case float64:
 				floats := make([]float64, len(items))
 				for i, item := range items {
-					floats[i] = item.(float64)
+					floats[i], _ = item.(float64)
 				}
 				values[k] = floats
 			// case int: // json has no int!
 			case string:
 				strings := make([]string, len(items))
 				for i, item := range items {
-					strings[i] = item.(string)
+					strings[i], _ = item.(string)
 				}
 				values[k] = strings
 			}

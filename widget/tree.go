@@ -676,8 +676,8 @@ type treeContentRenderer struct {
 	objects     []fyne.CanvasObject
 	branches    map[string]*branch
 	leaves      map[string]*leaf
-	branchPool  async.Pool[fyne.CanvasObject]
-	leafPool    async.Pool[fyne.CanvasObject]
+	branchPool  async.Pool[*branch]
+	leafPool    async.Pool[*leaf]
 
 	wasVisible   []TreeNodeID
 	visible      []TreeNodeID
@@ -693,7 +693,7 @@ func (r *treeContentRenderer) Layout(size fyne.Size) {
 	pad := th.Size(theme.SizeNamePadding)
 	offsetY := r.treeContent.tree.offset.Y
 	viewport := r.treeContent.viewport
-	width := fyne.Max(size.Width, viewport.Width)
+	width := max(size.Width, viewport.Width)
 	separatorCount := 0
 	separatorThickness := th.Size(theme.SizeNameSeparatorThickness)
 	separatorSize := fyne.NewSize(width, separatorThickness)
@@ -833,7 +833,7 @@ func (r *treeContentRenderer) MinSize() fyne.Size {
 			m = r.treeContent.tree.branchMinSize
 		}
 		m.Width += float32(depth) * (iconSize + pad)
-		minSize.Width = fyne.Max(minSize.Width, m.Width)
+		minSize.Width = max(minSize.Width, m.Width)
 		minSize.Height += m.Height
 	})
 
@@ -887,32 +887,28 @@ func (r *treeContentRenderer) refreshForID(toDraw TreeNodeID) {
 	canvas.Refresh(r.treeContent.super())
 }
 
-func (r *treeContentRenderer) getBranch() (b *branch) {
-	o := r.branchPool.Get()
-	if o != nil {
-		b = o.(*branch)
-	} else {
-		var content fyne.CanvasObject
-		if f := r.treeContent.tree.CreateNode; f != nil {
-			content = createItemAndApplyThemeScope(func() fyne.CanvasObject { return f(true) }, r.treeContent.tree)
-		}
-		b = newBranch(r.treeContent.tree, content)
+func (r *treeContentRenderer) getBranch() *branch {
+	if o := r.branchPool.Get(); o != nil {
+		return o
 	}
-	return b
+
+	var content fyne.CanvasObject
+	if f := r.treeContent.tree.CreateNode; f != nil {
+		content = createItemAndApplyThemeScope(func() fyne.CanvasObject { return f(true) }, r.treeContent.tree)
+	}
+	return newBranch(r.treeContent.tree, content)
 }
 
-func (r *treeContentRenderer) getLeaf() (l *leaf) {
-	o := r.leafPool.Get()
-	if o != nil {
-		l = o.(*leaf)
-	} else {
-		var content fyne.CanvasObject
-		if f := r.treeContent.tree.CreateNode; f != nil {
-			content = createItemAndApplyThemeScope(func() fyne.CanvasObject { return f(false) }, r.treeContent.tree)
-		}
-		l = newLeaf(r.treeContent.tree, content)
+func (r *treeContentRenderer) getLeaf() *leaf {
+	if o := r.leafPool.Get(); o != nil {
+		return o
 	}
-	return l
+
+	var content fyne.CanvasObject
+	if f := r.treeContent.tree.CreateNode; f != nil {
+		content = createItemAndApplyThemeScope(func() fyne.CanvasObject { return f(false) }, r.treeContent.tree)
+	}
+	return newLeaf(r.treeContent.tree, content)
 }
 
 var (
@@ -1034,7 +1030,7 @@ func (r *treeNodeRenderer) MinSize() fyne.Size {
 	iconSize := th.Size(theme.SizeNameInlineIcon)
 
 	minSize.Width += th.Size(theme.SizeNameInnerPadding) + r.treeNode.Indent() + iconSize
-	minSize.Height = fyne.Max(minSize.Height, iconSize)
+	minSize.Height = max(minSize.Height, iconSize)
 	return minSize
 }
 

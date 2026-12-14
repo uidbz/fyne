@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/internal/build"
+	"fyne.io/fyne/v2/internal/cache"
 	"fyne.io/fyne/v2/internal/scale"
 	internalTest "fyne.io/fyne/v2/internal/test"
 	"fyne.io/fyne/v2/layout"
@@ -36,6 +37,12 @@ func init() {
 // TestMain makes sure that our driver is running on the main thread.
 // This must be done for some of our tests to function correctly.
 func TestMain(m *testing.M) {
+	if os.Getenv(quitBeforeRunEnv) != "" {
+		d.Quit()
+		d.Run()
+		os.Exit(0)
+	}
+
 	d.init()
 
 	waitForStart := make(chan struct{})
@@ -105,6 +112,22 @@ func TestWindow_MinSize_Fixed(t *testing.T) {
 	w.SetFixedSize(true)
 	w.SetContent(r)
 	assertCanvasSize(t, w, minSizePlusPadding)
+}
+
+func TestWindow_MinSize_Oversized(t *testing.T) {
+	assert.Equal(t, 16384, maxWindowSize(0, 1))
+	assert.Equal(t, 8192, maxWindowSize(8192, 1))
+	assert.Equal(t, 32767, maxWindowSize(65536, 1))
+	assert.Equal(t, 8192, maxWindowSize(16384, 2))
+
+	w := createWindow("Test")
+	r := canvas.NewRectangle(color.White)
+	r.SetMinSize(fyne.NewSize(100_000, 100))
+	w.SetContent(r)
+
+	width, height := w.minSizeOnScreen()
+	assert.LessOrEqual(t, width, 32767)
+	assert.Less(t, height, 1000)
 }
 
 func TestWindow_ToggleMainMenuByKeyboard(t *testing.T) {
@@ -267,6 +290,19 @@ func TestWindow_Cursor(t *testing.T) {
 	})
 }
 
+func TestWindow_CursorUnderInnerWindow(t *testing.T) {
+	w := createWindow("Test")
+	e := widget.NewEntry()
+	iw := container.NewInnerWindow("Inner", widget.NewLabel("Content"))
+
+	w.SetContent(container.NewStack(e, iw))
+	repaintWindow(w)
+	runOnMain(func() {
+		w.moveMouse(float64(iw.Size().Width/2), float64(iw.Size().Height/2))
+		assert.Equal(t, desktop.Cursor(desktop.DefaultCursor), w.cursor)
+	})
+}
+
 func TestWindow_HandleHoverable(t *testing.T) {
 	w := createWindow("Test")
 	h1 := &hoverableObject{Rectangle: canvas.NewRectangle(color.White)}
@@ -322,13 +358,17 @@ func TestWindow_HandleHoverable(t *testing.T) {
 
 func TestWindow_HandleOutsideHoverableObject(t *testing.T) {
 	w := createWindow("Test")
-	test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	runOnMain(func() {
+		test.ApplyTheme(t, internalTest.DarkTheme(theme.DefaultTheme()))
+	})
 	l := widget.NewList(
 		func() int { return 2 },
 		func() fyne.CanvasObject { return widget.NewEntry() },
 		func(widget.ListItemID, fyne.CanvasObject) {},
 	)
-	l.Resize(fyne.NewSize(200, 300))
+	runOnMain(func() {
+		l.Resize(fyne.NewSize(200, 300))
+	})
 	w.SetContent(l)
 	w.SetFixedSize(true)
 	ensureCanvasSize(t, w, fyne.NewSize(45, 44))
@@ -587,6 +627,29 @@ func TestWindow_DragIntoNewObjectKeepingFocus(t *testing.T) {
 
 		// we should have no mouse events on d2
 		assert.Nil(t, d2.popMouseEvent())
+	})
+}
+
+func TestWindow_NoDragAfterPressOutsideObject(t *testing.T) {
+	w := createWindow("Test")
+	r := canvas.NewRectangle(color.Black)
+	r.SetMinSize(fyne.NewSize(20, 20))
+	d := &draggableObject{Rectangle: canvas.NewRectangle(color.White)}
+	d.SetMinSize(fyne.NewSize(20, 20))
+	w.SetContent(container.NewHBox(r, d))
+
+	repaintWindow(w)
+	runOnMain(func() {
+		require.Equal(t, fyne.NewPos(24, 0), d.Position())
+
+		w.moveMouse(10, 10)
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
+		w.moveMouse(32, 10)
+		w.moveMouse(34, 10)
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
+
+		assert.Nil(t, d.popDragEvent())
+		assert.Nil(t, d.popDragEndEvent())
 	})
 }
 
@@ -1214,6 +1277,26 @@ func TestWindow_TouchScreenTappedWithMouseMovePending(t *testing.T) {
 	})
 }
 
+func TestWindow_DroppedWithMouseMovePending(t *testing.T) {
+	w := createWindow("Test")
+	w.Resize(fyne.NewSize(200, 100))
+
+	runOnMain(func() {
+		var droppedAt fyne.Position
+		w.SetOnDropped(func(pos fyne.Position, _ []fyne.URI) {
+			droppedAt = pos
+		})
+		w.moveMouse(20, 50)
+
+		// On macOS and Windows, GLFW reports the drop point just before the drop callback
+		w.mouseMoved(w.viewport, 150, 50)
+		dropped := w.viewport.SetDropCallback(nil)
+		dropped(w.viewport, []string{"file.txt"})
+
+		assert.Equal(t, fyne.NewPos(150, 50), droppedAt)
+	})
+}
+
 func TestWindow_TappedSecondary(t *testing.T) {
 	w := createWindow("Test")
 	prop := canvas.NewRectangle(color.White)
@@ -1313,7 +1396,9 @@ func TestWindow_TappedSecondary_OnPrimaryOnlyTarget(t *testing.T) {
 
 func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
 	w := createWindow("Test")
-	fyne.CurrentApp().Settings().SetTheme(internalTest.DarkTheme(theme.DefaultTheme()))
+	runOnMain(func() {
+		fyne.CurrentApp().Settings().SetTheme(internalTest.DarkTheme(theme.DefaultTheme()))
+	})
 	rect := canvas.NewRectangle(color.White)
 	rect.SetMinSize(fyne.NewSize(100, 100))
 	tapped := false
@@ -1569,7 +1654,9 @@ func TestWindow_SetPadded(t *testing.T) {
 	} else {
 		menuHeight = canvas.NewText("", color.Black).MinSize().Height + theme.Padding()*2
 	}
-	fyne.CurrentApp().Settings().SetTheme(internalTest.DarkTheme(theme.DefaultTheme()))
+	runOnMain(func() {
+		fyne.CurrentApp().Settings().SetTheme(internalTest.DarkTheme(theme.DefaultTheme()))
+	})
 	tests := []struct {
 		name               string
 		padding            bool
@@ -1979,6 +2066,19 @@ func TestWindow_CloseInterception(t *testing.T) {
 		}
 		w.destroy(d)
 	})
+}
+
+func TestWindow_Close_ReleasesTextTextures(t *testing.T) {
+	w := createWindow("test")
+	ent := cache.FontCacheEntry{Canvas: w.canvas}
+	freed := false
+	cache.SetTextTexture(ent, cache.NoTexture, w.canvas, func() { freed = true })
+
+	w.Close()
+
+	_, ok := cache.GetTextTexture(ent)
+	assert.False(t, ok, "text textures of a closed window should be released")
+	assert.True(t, freed)
 }
 
 func TestWindow_ClosedBeforeShow(t *testing.T) {

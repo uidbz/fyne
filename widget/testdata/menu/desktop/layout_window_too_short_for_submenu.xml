@@ -35,13 +35,13 @@
 					<widget pos="0,140" size="66x0" type="*widget.Shadow">
 						<linearGradient endColor="shadow" pos="0,-8" size="66x8"/>
 					</widget>
-					<widget pos="60,0" size="6x140" type="*widget.scrollBarArea">
-						<widget pos="3,0" size="3x120" type="*widget.scrollBar">
+					<widget pos="50,0" size="16x140" type="*widget.scrollBarArea">
+						<widget pos="13,0" size="3x120" type="*widget.scrollBar">
 							<rectangle fillColor="scrollbar" radius="3" size="3x120"/>
 						</widget>
 					</widget>
 				</widget>
-				<widget pos="66,30" size="199x113" type="*widget.Menu">
+				<widget pos="66,26" size="199x113" type="*widget.Menu">
 					<rectangle fillColor="menuBackground" radius="4" shadowBlurRadius="6" shadowColor="shadow" shadowOffset="0,2" size="199x113"/>
 					<widget size="199x113" type="*widget.Scroll">
 						<widget size="199x113" type="*widget.menuBox">

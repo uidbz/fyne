@@ -21,9 +21,12 @@ type Clip struct {
 //
 // Since: 2.7
 func NewClip(content fyne.CanvasObject) *Clip {
-	return &Clip{Content: content}
+	c := &Clip{Content: content}
+	c.ExtendBaseWidget(c)
+	return c
 }
 
+// CreateRenderer implements the [fyne.Widget] interface.
 func (c *Clip) CreateRenderer() fyne.WidgetRenderer {
 	c.ExtendBaseWidget(c)
 	return newClipRenderer(c)
