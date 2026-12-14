@@ -200,6 +200,7 @@ func (d *gLDriver) runGL() (quitEarly bool) {
 
 func (d *gLDriver) destroyWindow(w *window, index int) {
 	w.visible = false
+	w.detachDnd()
 	w.viewport.Destroy()
 	w.destroy(d)
 

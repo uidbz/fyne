@@ -373,6 +373,12 @@ func (*window) findObjectAtPositionMatching(c *glCanvas, mouse fyne.Position, ma
 
 func (w *window) processMouseMoved(xpos float64, ypos float64) {
 	w.mousePos = fyne.NewPos(scale.ToFyneCoordinate(w.canvas, int(xpos)), scale.ToFyneCoordinate(w.canvas, int(ypos)))
+	if drag := w.driver.drag; drag != nil {
+		if drag.mode == dragInProcess && drag.src == w {
+			w.driver.dragMoved(w, w.mousePos, w.driver.currentKeyModifiers)
+		}
+		return // pointer feedback during a drag and drop comes from the drop targets
+	}
 	mousePos := w.mousePos
 	mouseButton := w.mouseButton
 	mouseDragPos := w.mouseDragPos
@@ -406,14 +412,21 @@ func (w *window) processMouseMoved(xpos float64, ypos float64) {
 	}
 
 	if w.mouseButton != 0 && w.mouseButton != desktop.MouseButtonSecondary && !w.mouseDragStarted {
+		deltaX := mousePos.X - mouseDragPos.X
+		deltaY := mousePos.Y - mouseDragPos.Y
+		overThreshold := math.Abs(float64(deltaX)) >= dragMoveThreshold || math.Abs(float64(deltaY)) >= dragMoveThreshold
+
+		if overThreshold && w.mouseButton&desktop.MouseButtonPrimary != 0 && !w.dragSourceAsked {
+			w.dragSourceAsked = true // DragStarted is asked once per gesture
+			if w.startDragFromPress(mouseDragPos, fyne.NewDelta(deltaX, deltaY)) {
+				return
+			}
+		}
+
 		obj, pos, _ := w.findObjectAtPositionMatching(w.canvas, mouseDragPos, func(object fyne.CanvasObject) bool {
 			_, ok := object.(fyne.Draggable)
 			return ok
 		})
-
-		deltaX := mousePos.X - mouseDragPos.X
-		deltaY := mousePos.Y - mouseDragPos.Y
-		overThreshold := math.Abs(float64(deltaX)) >= dragMoveThreshold || math.Abs(float64(deltaY)) >= dragMoveThreshold
 
 		if wid, ok := obj.(fyne.Draggable); ok && overThreshold {
 			w.mouseDragged = wid
@@ -471,6 +484,28 @@ func (w *window) processMouseMoved(xpos float64, ypos float64) {
 	}
 }
 
+// startDragFromPress offers a drag and drop to the DragSource under the press
+// position, returning true if it started one.
+func (w *window) startDragFromPress(pressPos fyne.Position, dragged fyne.Delta) bool {
+	obj, pos, _ := w.findObjectAtPositionMatching(w.canvas, pressPos, func(object fyne.CanvasObject) bool {
+		_, ok := object.(fyne.DragSource)
+		return ok
+	})
+	src, ok := obj.(fyne.DragSource)
+	if !ok {
+		return false
+	}
+
+	ev := &fyne.DragEvent{Dragged: dragged}
+	ev.Position = pos
+	ev.AbsolutePosition = pressPos
+	if !w.tryStartDrag(src, ev) {
+		return false
+	}
+	w.mouseDragStarted = true
+	return true
+}
+
 func (w *window) objIsDragged(obj any) bool {
 	if w.mouseDragged != nil && obj != nil {
 		draggedObj, _ := obj.(fyne.Draggable)
@@ -504,7 +539,21 @@ func (w *window) processMouseClicked(button desktop.MouseButton, action action, 
 		w.mousePos = fyne.NewPos(scale.ToFyneCoordinate(w.canvas, int(xpos)), scale.ToFyneCoordinate(w.canvas, int(ypos)))
 		mousePos = w.mousePos
 	}
+	if drag := w.driver.drag; drag != nil {
+		// a drag and drop in progress consumes the buttons until it ends
+		if action == release {
+			w.mouseButton &^= button
+			if drag.mode == dragInProcess && drag.src == w && button == drag.button {
+				w.driver.dragDropped(w, mousePos, modifiers)
+			}
+		}
+		return
+	}
 	w.mouseDragPos = mousePos
+	if action == press {
+		w.dragSourceAsked = false
+		w.mouseDowned = nil
+	}
 
 	co, pos, _ := w.findObjectAtPositionMatching(w.canvas, mousePos, func(object fyne.CanvasObject) bool {
 		switch object.(type) {
@@ -616,8 +665,16 @@ func (w *window) ensurePositionProcessed() {
 func (w *window) mouseClickedHandleMouseable(mev *desktop.MouseEvent, action action, wid desktop.Mouseable) {
 	switch action {
 	case press:
+		if mev.Button == desktop.MouseButtonPrimary {
+			// a drag and drop started by this press sends MouseUp here when it ends
+			w.mouseDowned = wid
+			w.mouseDownedOffset = mev.AbsolutePosition.Subtract(mev.Position)
+		}
 		wid.MouseDown(mev)
 	case release:
+		if mev.Button == desktop.MouseButtonPrimary {
+			w.mouseDowned = nil
+		}
 		mouseDragged := w.mouseDragged
 		mouseDraggedOffset := w.mouseDraggedOffset
 		if mouseDragged == nil {
@@ -723,6 +780,12 @@ func (w *window) capturesTab(modifier fyne.KeyModifier) bool {
 }
 
 func (w *window) processKeyPressed(keyName fyne.KeyName, keyASCII fyne.KeyName, scancode int, action action, keyDesktopModifier fyne.KeyModifier) {
+	if w.driver.drag != nil && keyName == fyne.KeyEscape {
+		if action == press {
+			w.driver.cancelDrag()
+		}
+		return
+	}
 	keyEvent := &fyne.KeyEvent{Name: keyName, Physical: fyne.HardwareKey{ScanCode: scancode}, Repeat: action == repeat}
 
 	pendingMenuToggle := w.menuTogglePending

@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/mobile"
 	"fyne.io/fyne/v2/internal/app"
+	"fyne.io/fyne/v2/internal/dnd"
 	intdriver "fyne.io/fyne/v2/internal/driver"
 	"fyne.io/fyne/v2/internal/driver/common"
 	"fyne.io/fyne/v2/theme"
@@ -26,6 +27,8 @@ type tapCapture struct {
 	downPos  fyne.Position
 	touchPos fyne.Position
 	moved    bool
+
+	dragSourceAsked bool // DragStarted was asked during this touch
 }
 
 type canvas struct {
@@ -49,6 +52,10 @@ type canvas struct {
 	dragging       fyne.Draggable
 	draggingOuter  fyne.Draggable
 	otherDirection container.ScrollDirection
+
+	dndSource  fyne.DragSource // the source of an in-process drag and drop
+	dndSession *dnd.Session
+	dndTapID   int // the touch that drives the drag and drop
 
 	onTypedKey  func(event *fyne.KeyEvent)
 	onTypedRune func(rune)
@@ -244,6 +251,9 @@ func matchesTapTarget(object fyne.CanvasObject) bool {
 }
 
 func (c *canvas) tapDown(pos fyne.Position, tapID int) {
+	if c.dndSession != nil && tapID != c.dndTapID {
+		c.cancelDrag() // another finger interrupts a drag and drop
+	}
 	c.lastTapDown[tapID] = time.Now()
 	c.lastTapDownPos[tapID] = pos
 	c.dragging = nil
@@ -300,6 +310,16 @@ func (c *canvas) tapMove(pos fyne.Position, tapID int,
 	c.lastTapDownPos[tapID] = pos
 	offset := fyne.Delta{DX: deltaX, DY: deltaY}
 	c.lastTapDelta[tapID] = offset
+
+	if c.dndSession != nil {
+		if tapID == c.dndTapID {
+			c.dndSession.Move(mobileCanvasFinder{c}, pos, 0)
+		}
+		return
+	}
+	if c.dragging == nil && c.tryStartDrag(pos, tapID, offset) {
+		return
+	}
 
 	co, objPos, _ := c.findObjectAtPositionMatching(pos, func(object fyne.CanvasObject) bool {
 		if _, ok := object.(fyne.Draggable); ok {
@@ -378,12 +398,85 @@ func (c *canvas) tapMove(pos fyne.Position, tapID int,
 	}
 }
 
+// tryStartDrag offers a drag and drop to the DragSource under the press
+// position of this touch, once per touch. It returns true if one started.
+func (c *canvas) tryStartDrag(pos fyne.Position, tapID int, offset fyne.Delta) bool {
+	captured, found := c.tapCaptured[tapID]
+	if !found || captured.dragSourceAsked {
+		return false
+	}
+	captured.dragSourceAsked = true
+	c.tapCaptured[tapID] = captured
+
+	obj, objPos, _ := c.findObjectAtPositionMatching(captured.downPos, func(object fyne.CanvasObject) bool {
+		_, ok := object.(fyne.DragSource)
+		return ok
+	})
+	src, ok := obj.(fyne.DragSource)
+	if !ok {
+		return false
+	}
+
+	ev := &fyne.DragEvent{Dragged: offset}
+	ev.Position, ev.AbsolutePosition = objPos, captured.downPos
+	content := src.DragStarted(ev)
+	if content == nil {
+		return false
+	}
+
+	// the touch now belongs to the drag and drop
+	if touched := c.touched[tapID]; touched != nil {
+		touchEv := &mobile.TouchEvent{}
+		touchEv.ID = tapID
+		touchEv.Position = captured.touchPos
+		touchEv.AbsolutePosition = pos
+		touched.TouchCancel(touchEv)
+		delete(c.touched, tapID)
+	}
+
+	c.dndSource, c.dndTapID = src, tapID
+	c.dndSession = dnd.NewSession(content.AsData(), content.Actions)
+	c.dndSession.Move(mobileCanvasFinder{c}, pos, 0)
+	return true
+}
+
+// cancelDrag aborts the in-process drag and drop, if any.
+func (c *canvas) cancelDrag() {
+	if c.dndSession == nil {
+		return
+	}
+	session, source := c.dndSession, c.dndSource
+	c.dndSession, c.dndSource = nil, nil
+	session.Leave()
+	c.clearCapturedTap(c.dndTapID)
+	source.DragFinished(fyne.DragNone)
+}
+
+// mobileCanvasFinder adapts the mobile canvas to the dnd hit test interface.
+type mobileCanvasFinder struct {
+	c *canvas
+}
+
+func (f mobileCanvasFinder) FindObject(pos fyne.Position, match func(fyne.CanvasObject) bool) (fyne.CanvasObject, fyne.Position) {
+	obj, p, _ := f.c.findObjectAtPositionMatching(pos, match)
+	return obj, p
+}
+
 func (c *canvas) tapUp(pos fyne.Position, tapID int,
 	tapCallback func(fyne.Tappable, *fyne.PointEvent),
 	tapAltCallback func(fyne.SecondaryTappable, *fyne.PointEvent),
 	doubleTapCallback func(fyne.DoubleTappable, *fyne.PointEvent),
 	dragCallback func(fyne.Draggable, *fyne.DragEvent),
 ) {
+	if c.dndSession != nil && tapID == c.dndTapID {
+		session, source := c.dndSession, c.dndSource
+		c.dndSession, c.dndSource = nil, nil
+		action, _ := session.Drop(mobileCanvasFinder{c}, pos, 0)
+		source.DragFinished(action)
+		c.clearCapturedTap(tapID)
+		return
+	}
+
 	if c.dragging != nil {
 		previousDelta := c.lastTapDelta[tapID]
 		ev := &fyne.DragEvent{Dragged: previousDelta}
