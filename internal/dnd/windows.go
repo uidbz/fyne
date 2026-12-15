@@ -2,6 +2,7 @@ package dnd
 
 import (
 	"encoding/binary"
+	"strings"
 	"unicode/utf16"
 
 	"fyne.io/fyne/v2"
@@ -178,12 +179,15 @@ func WindowsFormats(data fyne.DragData, types []string) []Format {
 		switch {
 		case t == fyne.MimeTypeText:
 			formats = append(formats, Format{"CF_UNICODETEXT", EncodeUTF16(data.Text())})
+			if ascii, ok := encodeASCII(data.Text()); ok {
+				formats = append(formats, Format{"CF_TEXT", ascii}) // for targets that only take ANSI text
+			}
 		case t == fyne.MimeTypeURIList:
 			var paths []string
 			var url fyne.URI
 			for _, u := range data.URIs() {
 				if u.Scheme() == fyne.URISchemeFile {
-					paths = append(paths, u.Path())
+					paths = append(paths, windowsPath(u.Path()))
 				} else if url == nil {
 					url = u
 				}
@@ -204,4 +208,25 @@ func WindowsFormats(data fyne.DragData, types []string) []Format {
 		}
 	}
 	return formats
+}
+
+// windowsPath turns the path of a file URI into a Windows path:
+// "/C:/x/y" and "C:/x/y" become "C:\\x\\y".
+func windowsPath(p string) string {
+	if len(p) >= 3 && p[0] == '/' && isDrive(p[1:3]) {
+		p = p[1:]
+	}
+	return strings.ReplaceAll(p, "/", "\\")
+}
+
+// encodeASCII encodes 7 bit text as NUL terminated CF_TEXT, if it can.
+func encodeASCII(s string) ([]byte, bool) {
+	out := make([]byte, 0, len(s)+1)
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return nil, false
+		}
+		out = append(out, s[i])
+	}
+	return append(out, 0), true
 }

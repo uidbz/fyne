@@ -186,6 +186,12 @@ func (b *windowsDnd) startDrag(w *window, drag *dragOut) bool {
 		if d.drag != drag {
 			return // cancelled before it started
 		}
+		if w.mouseButton&drag.button == 0 {
+			// Released in the same batch of events: DoDragDrop would drop at
+			// once onto whatever is under the pointer, the source itself.
+			d.finishDrag(fyne.DragNone)
+			return
+		}
 		d.finishDrag(b.doDragDrop(w, drag))
 	})
 	return true

@@ -317,6 +317,11 @@ func (e *Entry) Dragged(d *fyne.DragEvent) {
 	}
 
 	d.Position = d.Position.Add(fyne.NewPos(0, e.Theme().Size(theme.SizeNameInputBorder)))
+	if e.sel.pressInSelection {
+		// the selection was not dragged away, so select from the press instead
+		e.sel.pressInSelection = false
+		e.sel.selecting = false
+	}
 	e.sel.dragSelect(d)
 	e.updateMousePointer(d.Position, false)
 }
@@ -433,11 +438,12 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 		e.Refresh()
 		return
 	}
+	e.sel.pressInSelection = false
 	if e.selectKeyDown {
 		e.sel.selecting = true
 	}
 	if e.sel.selecting && !e.selectKeyDown && m.Button == desktop.MouseButtonPrimary {
-		if e.sel.covers(e.textPosition(m.Position)) {
+		if e.canDragSelection() && e.sel.covers(e.textPosition(m.Position)) {
 			// the selection may be dragged, MouseUp clears it if it is not
 			e.sel.pressInSelection = true
 			return
@@ -457,7 +463,7 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 // if so, and if a text select key isn't held, then disable selecting
 func (e *Entry) MouseUp(m *desktop.MouseEvent) {
 	e.syncSelectable()
-	if e.sel.pressInSelection {
+	if e.sel.pressInSelection && m.Button == desktop.MouseButtonPrimary {
 		// a click in the selection, rather than a drag of it
 		e.sel.pressInSelection = false
 		e.sel.selecting = false

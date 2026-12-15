@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/internal/dnd"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 
 	"github.com/go-gl/glfw/v3.4/glfw"
 	"github.com/stretchr/testify/assert"
@@ -396,4 +397,55 @@ func TestWindow_DragSource_WindowClosed(t *testing.T) {
 		assert.Nil(t, w.dndIn)
 	})
 	assert.Equal(t, []fyne.DragAction{fyne.DragNone}, source.finished)
+}
+
+// sourceWithDraggable is a DragSource widget containing a Draggable, like an
+// Entry and its scroll bar.
+type sourceWithDraggable struct {
+	widget.BaseWidget
+	content  fyne.CanvasObject
+	started  int
+	finished []fyne.DragAction
+}
+
+func (s *sourceWithDraggable) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(s.content)
+}
+
+func (s *sourceWithDraggable) DragStarted(*fyne.DragEvent) *fyne.DragContent {
+	s.started++
+	return &fyne.DragContent{Text: "x"}
+}
+func (s *sourceWithDraggable) DragFinished(a fyne.DragAction) { s.finished = append(s.finished, a) }
+
+func TestWindow_DragSource_DraggableInsideWins(t *testing.T) {
+	inner := &draggableObject{Rectangle: canvas.NewRectangle(color.Black)}
+	inner.Resize(fyne.NewSize(20, 100))
+	inner.Move(fyne.NewPos(80, 0))
+	bg := canvas.NewRectangle(color.White)
+	bg.SetMinSize(fyne.NewSize(100, 100))
+	bg.Resize(fyne.NewSize(100, 100))
+	src := &sourceWithDraggable{content: container.NewWithoutLayout(bg, inner)}
+	src.ExtendBaseWidget(src)
+
+	w := createWindow("Test")
+	w.SetContent(src)
+	w.Resize(fyne.NewSize(200, 150))
+
+	runOnMain(func() {
+		w.moveMouse(90, 50) // over the inner Draggable
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
+		w.moveMouse(90, 70)
+		assert.Nil(t, d.drag, "the Draggable inside takes the gesture")
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
+
+		w.moveMouse(30, 50) // elsewhere in the source
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
+		w.moveMouse(30, 70)
+		assert.NotNil(t, d.drag)
+		w.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
+	})
+
+	assert.NotNil(t, inner.popDragEvent())
+	assert.Equal(t, 1, src.started)
 }

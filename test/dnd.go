@@ -45,14 +45,14 @@ func DragAndDropWithModifier(c fyne.Canvas, from, to fyne.Position, mods fyne.Ke
 		ev.Position, ev.AbsolutePosition = mousePos, from
 		mouse.MouseDown(ev)
 	}
-	defer func() {
+	mouseUp := func() {
 		if mouse != nil {
 			ev := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary, Modifier: mods}
 			ev.AbsolutePosition = to
 			ev.Position = to.Subtract(from.Subtract(mousePos))
 			mouse.MouseUp(ev)
 		}
-	}()
+	}
 
 	srcObj, srcPos := finder.FindObject(from, func(o fyne.CanvasObject) bool {
 		_, ok := o.(fyne.DragSource)
@@ -60,6 +60,7 @@ func DragAndDropWithModifier(c fyne.Canvas, from, to fyne.Position, mods fyne.Ke
 	})
 	source, ok := srcObj.(fyne.DragSource)
 	if !ok {
+		mouseUp()
 		return
 	}
 
@@ -67,6 +68,7 @@ func DragAndDropWithModifier(c fyne.Canvas, from, to fyne.Position, mods fyne.Ke
 	ev.Position, ev.AbsolutePosition = srcPos, from
 	content := source.DragStarted(ev)
 	if content == nil {
+		mouseUp()
 		return
 	}
 
@@ -74,6 +76,7 @@ func DragAndDropWithModifier(c fyne.Canvas, from, to fyne.Position, mods fyne.Ke
 	session.Move(finder, from, mods)
 	session.Move(finder, to, mods)
 	action, _ := session.Drop(finder, to, mods)
+	mouseUp() // the drivers end the gesture before reporting the result
 	source.DragFinished(action)
 }
 

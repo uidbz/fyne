@@ -164,7 +164,7 @@ func TestDragAndDrop_PointerEvents(t *testing.T) {
 	c.Resize(fyne.NewSize(200, 100))
 
 	DragAndDrop(c, fyne.NewPos(50, 50), fyne.NewPos(150, 50))
-	assert.Equal(t, []string{"down", "started", "finished", "up"}, src.events)
+	assert.Equal(t, []string{"down", "started", "up", "finished"}, src.events)
 	assert.Equal(t, fyne.DragCopy, src.action)
 
 	src.events = nil

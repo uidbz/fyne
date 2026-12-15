@@ -455,7 +455,14 @@ func (c *canvas) tryStartDrag(pos fyne.Position, tapID int, offset fyne.Delta) b
 		return ok
 	})
 	src, ok := obj.(fyne.DragSource)
-	if !ok {
+	findDraggable := func(pos fyne.Position) fyne.CanvasObject {
+		d, _, _ := c.findObjectAtPositionMatching(pos, func(object fyne.CanvasObject) bool {
+			_, ok := object.(fyne.Draggable)
+			return ok
+		})
+		return d
+	}
+	if !ok || intdriver.HasDraggableInside(obj, captured.downPos, findDraggable) {
 		return false
 	}
 

@@ -251,3 +251,37 @@ func TestLabel_NotSelectableNoDrag(t *testing.T) {
 
 	assert.Nil(t, l.DragStarted(&fyne.DragEvent{}))
 }
+
+func TestEntry_PasswordDragSelectsFromPress(t *testing.T) {
+	entries, _ := showEntries(t, "hello world")
+	e := entries[0]
+	e.Password = true
+	selectText(e, 0, 11)
+
+	press := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+	press.Position = insideChar(e, 2)
+	e.MouseDown(press)
+	ev := &fyne.DragEvent{Dragged: fyne.NewDelta(20, 0)}
+	ev.Position = press.Position.AddXY(20, 0)
+	assert.Nil(t, e.DragStarted(ev), "a password is never dragged out")
+	e.Dragged(ev)
+	e.DragEnd()
+
+	assert.False(t, e.sel.pressInSelection)
+	_, pressCol := e.sel.getRowCol(press.Position)
+	start, _ := e.sel.selection()
+	assert.Equal(t, pressCol, start, "the selection starts at the press, not the old anchor")
+	assert.NotZero(t, start)
+}
+
+func TestEntry_SecondaryClickKeepsSelection(t *testing.T) {
+	entries, _ := showEntries(t, "hello world")
+	e := entries[0]
+	selectText(e, 0, 5)
+
+	ev := &desktop.MouseEvent{Button: desktop.MouseButtonSecondary}
+	ev.Position = insideChar(e, 2)
+	e.MouseDown(ev)
+	e.MouseUp(ev)
+	assert.Equal(t, "hello", e.SelectedText())
+}

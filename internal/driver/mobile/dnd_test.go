@@ -8,6 +8,7 @@ import (
 	fynecanvas "fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/mobile"
+	"fyne.io/fyne/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -72,4 +73,45 @@ func Test_canvas_DragAndDropCancelledBySecondTouch(t *testing.T) {
 
 	assert.Equal(t, []fyne.DragAction{fyne.DragNone}, src.finished)
 	assert.Empty(t, dst.dropped)
+}
+
+type touchDraggable struct {
+	*fynecanvas.Rectangle
+	drags int
+}
+
+func (d *touchDraggable) Dragged(*fyne.DragEvent) { d.drags++ }
+func (d *touchDraggable) DragEnd()                {}
+
+type sourceWithScroll struct {
+	widget.BaseWidget
+	content fyne.CanvasObject
+	started int
+}
+
+func (s *sourceWithScroll) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(s.content)
+}
+
+func (s *sourceWithScroll) DragStarted(*fyne.DragEvent) *fyne.DragContent {
+	s.started++
+	return &fyne.DragContent{Text: "x"}
+}
+func (s *sourceWithScroll) DragFinished(fyne.DragAction) {}
+
+func Test_canvas_DragAndDropDraggableInsideWins(t *testing.T) {
+	c := newCanvas(fyne.CurrentDevice()).(*canvas)
+	inner := &touchDraggable{Rectangle: fynecanvas.NewRectangle(color.Black)}
+	inner.Resize(fyne.NewSize(200, 100))
+	src := &sourceWithScroll{content: container.NewWithoutLayout(inner)}
+	src.ExtendBaseWidget(src)
+	c.SetContent(src)
+	c.Resize(fyne.NewSize(200, 100))
+
+	c.tapDown(fyne.NewPos(20, 50), 0)
+	c.tapMove(fyne.NewPos(20, 80), 0, func(d fyne.Draggable, ev *fyne.DragEvent) { d.Dragged(ev) })
+	c.tapUp(fyne.NewPos(20, 80), 0, nil, nil, nil, func(fyne.Draggable, *fyne.DragEvent) {})
+
+	assert.Zero(t, src.started, "a scroll inside the source scrolls")
+	assert.NotZero(t, inner.drags)
 }

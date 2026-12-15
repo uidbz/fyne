@@ -492,7 +492,7 @@ func (w *window) startDragFromPress(pressPos fyne.Position, dragged fyne.Delta) 
 		return ok
 	})
 	src, ok := obj.(fyne.DragSource)
-	if !ok {
+	if !ok || driver.HasDraggableInside(obj, pressPos, w.findDraggable) {
 		return false
 	}
 
@@ -504,6 +504,15 @@ func (w *window) startDragFromPress(pressPos fyne.Position, dragged fyne.Delta) 
 	}
 	w.mouseDragStarted = true
 	return true
+}
+
+// findDraggable returns the topmost Draggable at a canvas position.
+func (w *window) findDraggable(pos fyne.Position) fyne.CanvasObject {
+	obj, _, _ := w.findObjectAtPositionMatching(w.canvas, pos, func(object fyne.CanvasObject) bool {
+		_, ok := object.(fyne.Draggable)
+		return ok
+	})
+	return obj
 }
 
 func (w *window) objIsDragged(obj any) bool {
