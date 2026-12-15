@@ -13,7 +13,6 @@ import "C"
 
 import (
 	"errors"
-	"image"
 	"unsafe"
 
 	"fyne.io/fyne/v2"
@@ -35,14 +34,15 @@ const (
 // wl_data_device protocol. While it is attached GLFW's own data device only
 // handles the clipboard, see dnd_wayland.c.
 type waylandDnd struct {
-	ready   bool
-	windows map[uintptr]*window // wl_surface to window
+	ready    bool
+	windows  map[uintptr]*window        // wl_surface to window
+	surfaces map[*window]unsafe.Pointer // window to wl_surface
 
 	in       *dnd.LazyData // content of a drag from another application
 	dragging *dragOut      // our drag, owned by the compositor
 }
 
-var wlDnd = &waylandDnd{windows: map[uintptr]*window{}}
+var wlDnd = &waylandDnd{windows: map[uintptr]*window{}, surfaces: map[*window]unsafe.Pointer{}}
 
 func init() {
 	dndBackends = append(dndBackends, wlDnd)
@@ -76,14 +76,14 @@ func (b *waylandDnd) attach(w *window) error {
 	if surface == nil {
 		return errors.New("no Wayland surface")
 	}
-	w.dndSurface = surface
+	b.surfaces[w] = surface
 	b.windows[uintptr(surface)] = w
 	return nil
 }
 
 func (b *waylandDnd) detach(w *window) {
-	delete(b.windows, uintptr(w.dndSurface))
-	w.dndSurface = nil
+	delete(b.windows, uintptr(b.surfaces[w]))
+	delete(b.surfaces, w)
 }
 
 func (b *waylandDnd) shutdown() {
@@ -199,7 +199,8 @@ func wlFetch(mime string) []byte {
 // -- drags from our windows --
 
 func (b *waylandDnd) startDrag(w *window, drag *dragOut) bool {
-	if w.dndSurface == nil || b.dragging != nil {
+	surface := b.surfaces[w]
+	if surface == nil || b.dragging != nil {
 		return false
 	}
 
@@ -216,9 +217,9 @@ func (b *waylandDnd) startDrag(w *window, drag *dragOut) bool {
 	cDatas := unsafe.Slice((**C.uchar)(datas), count)
 	cLens := unsafe.Slice((*C.size_t)(lens), count)
 	for i, f := range formats {
-		cMimes[i] = C.CString(f.mime)
-		cDatas[i] = (*C.uchar)(C.CBytes(f.data))
-		cLens[i] = C.size_t(len(f.data))
+		cMimes[i] = C.CString(f.Name)
+		cDatas[i] = (*C.uchar)(C.CBytes(f.Data))
+		cLens[i] = C.size_t(len(f.Data))
 	}
 	defer func() {
 		for i := range formats {
@@ -235,7 +236,7 @@ func (b *waylandDnd) startDrag(w *window, drag *dragOut) bool {
 		defer C.free(icon)
 	}
 
-	if C.fyneWlStartDrag(w.dndSurface, C.int(count), (**C.char)(mimes), (**C.uchar)(datas),
+	if C.fyneWlStartDrag(surface, C.int(count), (**C.char)(mimes), (**C.uchar)(datas),
 		(*C.size_t)(lens), C.uint32_t(toWlActions(drag.allowed)), (*C.uchar)(icon), C.int(iconW), C.int(iconH)) != 0 {
 		return false
 	}
@@ -268,22 +269,22 @@ func fyneWlDragEnded(action C.uint32_t) {
 
 // wlFormats lists the content of a drag in the formats offered on Wayland,
 // including those XWayland maps to X11 targets.
-func wlFormats(drag *dragOut) []nativeFormat {
-	var formats []nativeFormat
+func wlFormats(drag *dragOut) []dnd.Format {
+	var formats []dnd.Format
 	for _, t := range nativeTypes(drag) {
 		if dnd.IsSessionType(t) {
-			formats = append(formats, nativeFormat{t, []byte{1}})
+			formats = append(formats, dnd.Format{Name: t, Data: []byte{1}})
 			continue
 		}
 
 		data := drag.data.Data(t)
 		if t == fyne.MimeTypeText {
 			for _, name := range []string{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT"} {
-				formats = append(formats, nativeFormat{name, data})
+				formats = append(formats, dnd.Format{Name: name, Data: data})
 			}
 			continue
 		}
-		formats = append(formats, nativeFormat{t, data})
+		formats = append(formats, dnd.Format{Name: t, Data: data})
 	}
 	return formats
 }
@@ -318,21 +319,6 @@ func fromWlActions(wl uint32) fyne.DragAction {
 		mask |= fyne.DragMove
 	}
 	return mask
-}
-
-// argbPixels converts an image to premultiplied ARGB8888 in little endian
-// byte order, as used by wl_shm.
-func argbPixels(img *image.RGBA) []byte {
-	b := img.Rect
-	out := make([]byte, 0, b.Dx()*b.Dy()*4)
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			i := img.PixOffset(x, y)
-			r, g, bl, a := img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3]
-			out = append(out, bl, g, r, a) // image.RGBA is already premultiplied
-		}
-	}
-	return out
 }
 
 func glfwWaylandDisplay() unsafe.Pointer {

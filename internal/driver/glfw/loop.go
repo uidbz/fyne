@@ -194,6 +194,7 @@ func (d *gLDriver) runGL() (quitEarly bool) {
 
 			d.animation.TickAnimations()
 			d.drawSingleFrame()
+			d.processAfterEvents()
 		}
 	}
 }

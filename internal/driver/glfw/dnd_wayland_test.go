@@ -30,8 +30,8 @@ func TestWayland_Formats(t *testing.T) {
 	got := map[string]string{}
 	var order []string
 	for _, f := range wlFormats(drag) {
-		got[f.mime] = string(f.data)
-		order = append(order, f.mime)
+		got[f.Name] = string(f.Data)
+		order = append(order, f.Name)
 	}
 	assert.Equal(t, []string{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT", "application/x-a", dnd.SessionType()}, order)
 	assert.Equal(t, "hi", got["UTF8_STRING"])
