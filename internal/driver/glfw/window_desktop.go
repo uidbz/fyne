@@ -20,6 +20,7 @@ import (
 	"fyne.io/fyne/v2/internal/async"
 	"fyne.io/fyne/v2/internal/build"
 	"fyne.io/fyne/v2/internal/cache"
+	"fyne.io/fyne/v2/internal/dnd"
 	"fyne.io/fyne/v2/internal/goos"
 	"fyne.io/fyne/v2/internal/painter"
 	"fyne.io/fyne/v2/internal/painter/gl"
@@ -107,6 +108,14 @@ type window struct {
 
 	onClosed           func()
 	onCloseIntercepted func()
+	onDropped          func(fyne.Position, []fyne.URI)
+
+	dndIn             *dnd.Session      // a drag over this window, if any
+	dndAttached       bool              // registered with the native drag and drop backend
+	dndPos            fyne.Position     // position of the last drag update over this window
+	dragSourceAsked   bool              // DragStarted was asked during the current press
+	mouseDowned       desktop.Mouseable // object that received the primary MouseDown
+	mouseDownedOffset fyne.Position     // canvas position of mouseDowned
 
 	menuTogglePending       fyne.KeyName
 	menuDeactivationPending fyne.KeyName
@@ -176,20 +185,22 @@ func (w *window) CenterOnScreen() {
 
 func (w *window) SetOnDropped(dropped func(pos fyne.Position, items []fyne.URI)) {
 	w.runOnMainWhenCreated(func() {
-		w.viewport.SetDropCallback(func(_ *glfw.Window, names []string) {
-			if dropped == nil {
-				return
-			}
-
-			uris := make([]fyne.URI, len(names))
-			for i, name := range names {
-				uris[i] = storage.NewFileURI(name)
-			}
-
-			w.ensurePositionProcessed()
-			dropped(w.mousePos, uris)
-		})
+		w.onDropped = dropped
 	})
+}
+
+// glfwDropped receives files dropped through GLFW, used when there is no
+// native drag and drop backend. They are offered to DropTargets first.
+func (w *window) glfwDropped(_ *glfw.Window, names []string) {
+	uris := make([]fyne.URI, len(names))
+	for i, name := range names {
+		uris[i] = storage.NewFileURI(name)
+	}
+
+	w.ensurePositionProcessed()
+	data := (&fyne.DragContent{URIs: uris}).AsData()
+	w.dndEnter(w.mousePos, data, fyne.DragCopy, fyne.DragNone, w.driver.currentKeyModifiers)
+	w.dndDrop(w.mousePos, w.driver.currentKeyModifiers)
 }
 
 func (w *window) doCenterOnScreen() {
@@ -910,6 +921,11 @@ func (w *window) create() {
 	w.canvas.texScale = w.detectTextureScale()
 	// update window size now we have scaled detected
 	w.fitContent()
+
+	w.attachDnd()
+	if !w.dndAttached {
+		w.viewport.SetDropCallback(w.glfwDropped)
+	}
 
 	w.drainPendingEvents()
 

@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/internal"
 	"fyne.io/fyne/v2/internal/cache"
+	"fyne.io/fyne/v2/internal/dnd"
 	"fyne.io/fyne/v2/internal/painter/gl"
 	"fyne.io/fyne/v2/internal/scale"
 
@@ -81,6 +82,14 @@ type window struct {
 
 	onClosed           func()
 	onCloseIntercepted func()
+	onDropped          func(fyne.Position, []fyne.URI)
+
+	dndIn             *dnd.Session      // a drag over this window, if any
+	dndAttached       bool              // registered with a native drag and drop backend (never on the web)
+	dndPos            fyne.Position     // position of the last drag update over this window
+	dragSourceAsked   bool              // DragStarted was asked during the current press
+	mouseDowned       desktop.Mouseable // object that received the primary MouseDown
+	mouseDownedOffset fyne.Position     // canvas position of mouseDowned
 
 	menuTogglePending       fyne.KeyName
 	menuDeactivationPending fyne.KeyName
@@ -108,7 +117,9 @@ func (w *window) CenterOnScreen() {
 }
 
 func (w *window) SetOnDropped(dropped func(pos fyne.Position, items []fyne.URI)) {
-	// FIXME: not implemented yet
+	// files dropped from the browser are not supported yet, but URIs dragged
+	// between objects of this app reach the callback when no DropTarget accepts them
+	w.onDropped = dropped
 }
 
 func (w *window) doCenterOnScreen() {

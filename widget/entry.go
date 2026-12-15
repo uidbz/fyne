@@ -123,6 +123,9 @@ type Entry struct {
 	// rich records that the content of this entry is held as styled segments,
 	// managed by a RichTextEntry, rather than being generated from Text.
 	rich bool
+
+	dragOut   *entryDrag // selected text being dragged from this entry
+	dropCaret *[2]int    // caret row and column to restore when a hovering drag leaves
 }
 
 type undoProvider interface {
@@ -314,6 +317,11 @@ func (e *Entry) Dragged(d *fyne.DragEvent) {
 	}
 
 	d.Position = d.Position.Add(fyne.NewPos(0, e.Theme().Size(theme.SizeNameInputBorder)))
+	if e.sel.pressInSelection {
+		// the selection was not dragged away, so select from the press instead
+		e.sel.pressInSelection = false
+		e.sel.selecting = false
+	}
 	e.sel.dragSelect(d)
 	e.updateMousePointer(d.Position, false)
 }
@@ -430,10 +438,16 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 		e.Refresh()
 		return
 	}
+	e.sel.pressInSelection = false
 	if e.selectKeyDown {
 		e.sel.selecting = true
 	}
 	if e.sel.selecting && !e.selectKeyDown && m.Button == desktop.MouseButtonPrimary {
+		if e.canDragSelection() && e.sel.covers(e.textPosition(m.Position)) {
+			// the selection may be dragged, MouseUp clears it if it is not
+			e.sel.pressInSelection = true
+			return
+		}
 		e.sel.selecting = false
 	}
 
@@ -447,8 +461,16 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 // MouseUp called on mouse release
 // If a mouse drag event has completed then check to see if it has resulted in an empty selection,
 // if so, and if a text select key isn't held, then disable selecting
-func (e *Entry) MouseUp(*desktop.MouseEvent) {
+func (e *Entry) MouseUp(m *desktop.MouseEvent) {
 	e.syncSelectable()
+	if e.sel.pressInSelection && m.Button == desktop.MouseButtonPrimary {
+		// a click in the selection, rather than a drag of it
+		e.sel.pressInSelection = false
+		e.sel.selecting = false
+		e.updateMousePointer(e.textPosition(m.Position), false)
+		e.Refresh()
+		return
+	}
 	start, _ := e.sel.selection()
 	if start == -1 && e.sel.selecting && !e.selectKeyDown {
 		e.sel.selecting = false
@@ -1045,8 +1067,13 @@ func (e *Entry) eraseSelectionAndUpdate() {
 // pasteFromClipboard inserts text from the clipboard content,
 // starting from the cursor position.
 func (e *Entry) pasteFromClipboard(clipboard fyne.Clipboard) {
+	e.insertText(clipboard.Content())
+}
+
+// insertText inserts text at the cursor position, replacing any selection.
+// It is shared by paste and by a dropped text payload.
+func (e *Entry) insertText(text string) {
 	e.syncSelectable()
-	text := clipboard.Content()
 	if text == "" {
 		changed := e.sel.selecting && e.eraseSelection()
 

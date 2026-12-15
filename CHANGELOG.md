@@ -8,6 +8,10 @@ More detailed release notes can be found on the [releases page](https://github.c
 ### Added
 
 * New GLVideo canvas object for embedding GL-rendered video (such as libmpv's OpenGL Render API), working on X11, Wayland, macOS and Windows
+* Drag and drop API (#142): the new `fyne.DragSource`, `fyne.DropTarget` and `fyne.DropHoverable` interfaces move text, files and custom MIME formats between widgets and windows, and files dropped from other applications reach DropTargets (`Window.SetOnDropped` still receives files no DropTarget accepts)
+* Native drag and drop on Wayland, X11 and Windows: drags to and from other applications, including file lists, custom MIME types and moves, with preview images on Wayland and Windows
+* widget.Entry accepts dropped text and its selection can be dragged; the selection of a selectable widget.Label can be dragged. Drags offering files are not taken by an Entry, so they still reach `Window.SetOnDropped`
+* New "Drag and Drop" tab in fyne_demo
 
 
 ## 2.8.4 - 5 Dec 2026

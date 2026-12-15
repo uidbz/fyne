@@ -26,6 +26,10 @@ type selectable struct {
 	sizeName                                  fyne.ThemeSizeName
 	style                                     fyne.TextStyle
 
+	// pressInSelection records a primary press inside the selection, which
+	// keeps it so that it can be dragged. A release without a drag clears it.
+	pressInSelection bool
+
 	provider *RichText
 	theme    fyne.Theme
 	focus    fyne.Focusable
@@ -63,6 +67,11 @@ func (s *selectable) DoubleTapped(p *fyne.PointEvent) {
 
 // dragSelect extends the selection to follow a pointer drag, starting one if needed.
 func (s *selectable) dragSelect(d *fyne.DragEvent) {
+	if s.pressInSelection {
+		// the selection was not dragged away, so select from the press instead
+		s.pressInSelection = false
+		s.selecting = false
+	}
 	if !s.selecting || s.selectEnded {
 		s.selectEnded = false
 		s.updateMousePointer(d.Position)
@@ -84,13 +93,25 @@ func (s *selectable) MouseDown(m *desktop.MouseEvent) {
 		return
 	}
 	s.grabFocus()
+	s.pressInSelection = false
 	if s.selecting && m.Button == desktop.MouseButtonPrimary {
+		if s.covers(m.Position) {
+			s.pressInSelection = true // the selection may be dragged
+			return
+		}
 		s.selecting = false
 	}
 }
 
 func (s *selectable) MouseUp(ev *desktop.MouseEvent) {
 	if ev.Button == desktop.MouseButtonSecondary {
+		return
+	}
+	if s.pressInSelection {
+		// a click in the selection, rather than a drag of it
+		s.pressInSelection = false
+		s.selecting = false
+		s.Refresh()
 		return
 	}
 
@@ -200,6 +221,23 @@ func (s *selectable) cursorColAt(row int, pos fyne.Position) int {
 			provider.lineSizeToColumn(i+1, row, textSize, innerPad).Width) / 2
 		return pos.X < mid
 	})
+}
+
+// covers reports whether the widget relative position p falls inside the
+// currently selected text.
+func (s *selectable) covers(p fyne.Position) bool {
+	if s == nil || !s.selecting {
+		return false
+	}
+
+	start, stop := s.selection()
+	if start == stop {
+		return false
+	}
+
+	row, col := s.getRowCol(p)
+	off := textPosFromRowCol(row, col, s.provider)
+	return off >= start && off < stop
 }
 
 func (s *selectable) getRowCol(p fyne.Position) (row, col int) {

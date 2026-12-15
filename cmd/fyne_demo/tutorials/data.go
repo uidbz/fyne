@@ -183,6 +183,11 @@ var (
 			"Connecting widgets to a data source.",
 			bindingScreen,
 		},
+		"draganddrop": {
+			"Drag and Drop",
+			"Move content between widgets, windows and other applications.",
+			makeDndTab,
+		},
 		"advanced": {
 			"Advanced",
 			"Debug and advanced information.",
@@ -192,7 +197,7 @@ var (
 
 	// TutorialIndex  defines how our tutorials should be laid out in the index tree
 	TutorialIndex = map[string][]string{
-		"":            {"welcome", "canvas", "animations", "icons", "widgets", "collections", "containers", "dialogs", "windows", "binding", "advanced"},
+		"":            {"welcome", "canvas", "animations", "icons", "widgets", "collections", "containers", "dialogs", "windows", "draganddrop", "binding", "advanced"},
 		"collections": {"list", "table", "tree", "gridwrap"},
 		"containers":  {"apptabs", "border", "box", "center", "doctabs", "grid", "scroll", "split", "innerwindow"},
 		"widgets":     {"accordion", "activity", "button", "card", "entry", "form", "input", "progress", "text", "toolbar"},
