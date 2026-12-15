@@ -30,6 +30,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.KeyEvent;
@@ -426,6 +427,21 @@ public class GoNativeActivity extends NativeActivity {
 				GoNativeActivity.this.updateLayout();
 			}
 		});
+		// Insets also change without a layout change, such as when the system
+		// bars are hidden for fullscreen: report them as they are applied.
+		getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+			@Override
+			public WindowInsets onApplyWindowInsets(final View v, WindowInsets insets) {
+				WindowInsets applied = v.onApplyWindowInsets(insets);
+				v.post(new Runnable() {
+					@Override
+					public void run() {
+						GoNativeActivity.this.updateLayout();
+					}
+				});
+				return applied;
+			}
+		});
     }
 
     private void setupEntry() {
@@ -555,6 +571,7 @@ public class GoNativeActivity extends NativeActivity {
     // SYSTEM_UI_FLAG_* immersive flags. Must run on the UI thread.
     private void applySystemBarsVisibility() {
         try {
+            applyCutoutMode();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowInsetsController controller = getWindow().getInsetsController();
                 if (controller == null) {
@@ -567,6 +584,7 @@ public class GoNativeActivity extends NativeActivity {
                     controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_DEFAULT);
                     controller.show(WindowInsets.Type.systemBars());
                 }
+                getWindow().getDecorView().requestApplyInsets();
                 return;
             }
 
@@ -582,8 +600,27 @@ public class GoNativeActivity extends NativeActivity {
                 flags &= ~immersive;
             }
             decorView.setSystemUiVisibility(flags);
+            decorView.requestApplyInsets();
         } catch (Exception e) {
             Log.e("Fyne", "Failed to set system bars visibility", e);
+        }
+    }
+
+    // applyCutoutMode lets the window use the area around a display cutout
+    // (a camera notch or hole) while the system bars are hidden. With the
+    // default mode the system keeps the window clear of a cutout once no bar
+    // covers it, which leaves a black strip where the status bar was.
+    private void applyCutoutMode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return;
+        }
+        WindowManager.LayoutParams attrs = getWindow().getAttributes();
+        int mode = systemBarsHidden
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+        if (attrs.layoutInDisplayCutoutMode != mode) {
+            attrs.layoutInDisplayCutoutMode = mode;
+            getWindow().setAttributes(attrs);
         }
     }
 
