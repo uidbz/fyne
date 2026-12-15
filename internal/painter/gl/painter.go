@@ -66,15 +66,41 @@ type painter struct {
 	shaderPrograms      map[string]*shaderState // lazily compiled programs for user shaders, keyed by Shader.Name
 	stats               drawStats               // FYNE_GL_DEBUG counters
 	texScale            float32
-	pixels              []uint8   // uploadBuffer's pixels, reused
-	vertices            []float32 // updateBuffer's upload buffer, reused
-	viewportOffsetY     int       // y of the viewport within the framebuffer (GL origin)
+	pixels              []uint8                          // uploadBuffer's pixels, reused
+	vertices            []float32                        // updateBuffer's upload buffer, reused
+	videoTargets        map[*canvas.GLVideo]*videoTarget // per-object FBO + texture for GLVideo objects
+	viewportHeight      int                              // height of the viewport in pixels
+	viewportOffsetY     int                              // y of the viewport within the framebuffer (GL origin)
+	viewportWidth       int                              // width of the viewport in pixels
+}
+
+// videoTarget holds the offscreen framebuffer and its colour texture that a
+// GLVideo's renderer draws into, along with the pixel size they were allocated
+// for so we can reallocate when the object is resized.
+type videoTarget struct {
+	fbo     uint32
+	tex     uint32
+	width   int
+	height  int
+	painted bool // set each frame the object is drawn; used by Clear to reap removed objects
 }
 
 // Declare conformity to Painter interface
 var _ Painter = (*painter)(nil)
 
 func (p *painter) Clear() {
+	// Reap video targets whose object was not drawn last frame (removed from the
+	// canvas). GLVideo targets must persist across refreshes - unlike ordinary
+	// textures they are the renderer's live output FBO, not a re-uploadable cache
+	// - so they are not freed in Free(); this is where stale ones are collected.
+	for v, t := range p.videoTargets {
+		if !t.painted {
+			p.freeVideoTarget(v)
+			continue
+		}
+		t.painted = false
+	}
+
 	if glDebug {
 		p.startFrame()
 	}
@@ -95,6 +121,11 @@ func (p *painter) Free(obj fyne.CanvasObject) {
 	// program - and reset its animation clock - every single frame.
 	if text, ok := obj.(*canvas.Text); ok {
 		p.freeClippedTextTexture(text)
+	}
+	if _, ok := obj.(*canvas.GLVideo); ok {
+		// GLVideo targets persist across refreshes and are reaped in Clear when
+		// the object leaves the canvas; do not free here (Free runs every refresh).
+		return
 	}
 	p.freeTexture(obj)
 }
@@ -145,6 +176,8 @@ func (p *painter) SetOutputSize(_ int, height int) {
 	paintedWidth := int(float32(p.canvas.Size().Width) * p.pixScale)
 	paintedHeight := int(float32(p.canvas.Size().Height) * p.pixScale)
 	p.viewportOffsetY = height - paintedHeight
+	p.viewportWidth = paintedWidth
+	p.viewportHeight = paintedHeight
 	p.ctx.Viewport(0, p.viewportOffsetY, paintedWidth, paintedHeight)
 	p.logError()
 }
