@@ -90,6 +90,11 @@ typedef enum {
 	glfnDeleteProgram,
 	glfnGetIntegerv,
 	glfnTexSubImage2D,
+	glfnGenFramebuffer,
+	glfnBindFramebuffer,
+	glfnFramebufferTexture2D,
+	glfnDeleteFramebuffer,
+	glfnCheckFramebufferStatus,
 } glfn;
 
 // TODO: generate this type from fn.go.
