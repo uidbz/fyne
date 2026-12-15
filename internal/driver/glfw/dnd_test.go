@@ -263,7 +263,7 @@ func TestWindow_Drop_LegacyCallback(t *testing.T) {
 		w.SetOnDropped(func(_ fyne.Position, uris []fyne.URI) { got = uris })
 
 		data := (&fyne.DragContent{URIs: []fyne.URI{file}}).AsData()
-		assert.Equal(t, fyne.DragCopy, w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy|fyne.DragMove, 0),
+		assert.Equal(t, fyne.DragCopy, w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy|fyne.DragMove, fyne.DragNone, 0),
 			"a window with SetOnDropped accepts files, as a copy")
 		action, handled := w.dndDrop(fyne.NewPos(50, 50), 0)
 		assert.True(t, handled)
@@ -271,7 +271,7 @@ func TestWindow_Drop_LegacyCallback(t *testing.T) {
 		assert.Equal(t, []fyne.URI{file}, got)
 
 		text := (&fyne.DragContent{Text: "x"}).AsData()
-		assert.Equal(t, fyne.DragNone, w.dndEnter(fyne.NewPos(50, 50), text, fyne.DragCopy, 0), "text is not for SetOnDropped")
+		assert.Equal(t, fyne.DragNone, w.dndEnter(fyne.NewPos(50, 50), text, fyne.DragCopy, fyne.DragNone, 0), "text is not for SetOnDropped")
 		w.dndLeave()
 	})
 }
@@ -287,7 +287,7 @@ func TestWindow_Drop_TargetBeforeLegacyCallback(t *testing.T) {
 		w.SetOnDropped(func(fyne.Position, []fyne.URI) { called = true })
 
 		data := (&fyne.DragContent{URIs: []fyne.URI{storage.NewFileURI("/tmp/a")}}).AsData()
-		w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy, 0)
+		w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy, fyne.DragNone, 0)
 		w.dndDrop(fyne.NewPos(50, 50), 0)
 		assert.False(t, called)
 	})
@@ -324,7 +324,7 @@ func TestWindow_Drop_OverlayBlocksTarget(t *testing.T) {
 		defer w.canvas.Overlays().Remove(cover)
 
 		data := (&fyne.DragContent{Text: "x"}).AsData()
-		assert.Equal(t, fyne.DragNone, w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy, 0))
+		assert.Equal(t, fyne.DragNone, w.dndEnter(fyne.NewPos(50, 50), data, fyne.DragCopy, fyne.DragNone, 0))
 		w.dndLeave()
 	})
 	assert.Empty(t, target.entered)

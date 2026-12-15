@@ -115,6 +115,7 @@ type window struct {
 	dndAttached       bool              // registered with the native drag and drop backend
 	dndPos            fyne.Position     // position of the last drag update over this window
 	dndSurface        unsafe.Pointer    // native surface registered with the backend
+	dndXID            uint64            // native X11 window registered with the backend
 	dragSourceAsked   bool              // DragStarted was asked during the current press
 	mouseDowned       desktop.Mouseable // object that received the primary MouseDown
 	mouseDownedOffset fyne.Position     // canvas position of mouseDowned
@@ -201,7 +202,7 @@ func (w *window) glfwDropped(_ *glfw.Window, names []string) {
 
 	w.ensurePositionProcessed()
 	data := (&fyne.DragContent{URIs: uris}).AsData()
-	w.dndEnter(w.mousePos, data, fyne.DragCopy, w.driver.currentKeyModifiers)
+	w.dndEnter(w.mousePos, data, fyne.DragCopy, fyne.DragNone, w.driver.currentKeyModifiers)
 	w.dndDrop(w.mousePos, w.driver.currentKeyModifiers)
 }
 
