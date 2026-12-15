@@ -53,10 +53,16 @@ func (*clipRenderer) Destroy() {
 
 func (r *clipRenderer) Layout(s fyne.Size) {
 	o := r.objects[0]
+	if o == nil {
+		return // no content yet
+	}
 	o.Resize(internal.MaxSizes(s, o.MinSize()))
 }
 
 func (r *clipRenderer) MinSize() fyne.Size {
+	if r.objects[0] == nil {
+		return fyne.Size{}
+	}
 	return r.objects[0].MinSize()
 }
 
@@ -67,6 +73,9 @@ func (r *clipRenderer) Objects() []fyne.CanvasObject {
 func (r *clipRenderer) Refresh() {
 	r.objects[0] = r.c.Content
 	r.Layout(r.c.Size())
+	if r.objects[0] == nil {
+		return
+	}
 	r.objects[0].Refresh()
 }
 

@@ -10,6 +10,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/stretchr/testify/assert"
 )
 
 func TestClip_Refresh(t *testing.T) {
@@ -37,4 +39,18 @@ func TestClip(t *testing.T) {
 	w := test.NewWindow(container.NewWithoutLayout(clip))
 	w.Resize(fyne.NewSquareSize(50))
 	test.AssertImageMatches(t, "clip/text.png", w.Canvas().Capture().(*image.NRGBA))
+}
+
+func TestClip_NilContent(t *testing.T) {
+	c := container.NewClip(nil)
+	assert.NotPanics(t, func() {
+		c.Resize(fyne.NewSize(10, 10))
+		_ = c.MinSize()
+		c.Refresh()
+	})
+
+	r := canvas.NewRectangle(color.Black)
+	c.Content = r
+	c.Refresh()
+	assert.Equal(t, fyne.NewSize(10, 10), r.Size(), "content set later is laid out")
 }
