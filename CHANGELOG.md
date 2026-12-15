@@ -8,6 +8,7 @@ More detailed release notes can be found on the [releases page](https://github.c
 ### Added
 
 * Drag and drop API (#142): the new `fyne.DragSource`, `fyne.DropTarget` and `fyne.DropHoverable` interfaces move text, files and custom MIME formats between widgets and windows, and files dropped from other applications reach DropTargets (`Window.SetOnDropped` still receives files no DropTarget accepts)
+* Native drag and drop on Wayland: drags to and from other applications, including file lists, custom MIME types, move and preview images
 * widget.Entry accepts dropped text and its selection can be dragged; the selection of a selectable widget.Label can be dragged. Drags offering files are not taken by an Entry, so they still reach `Window.SetOnDropped`
 * New "Drag and Drop" tab in fyne_demo
 

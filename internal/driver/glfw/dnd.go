@@ -228,6 +228,7 @@ func (w *window) dndUpdate(pos fyne.Position, mods fyne.KeyModifier) fyne.DragAc
 		return fyne.DragNone
 	}
 
+	w.dndPos = pos
 	action := s.Move(dndCanvas{w: w}, pos, mods)
 	if action == fyne.DragNone && w.acceptsLegacyDrop(s.Data()) {
 		action = legacyDropAction(s.Allowed())
