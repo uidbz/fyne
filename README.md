@@ -1,3 +1,21 @@
+> [!NOTE]
+> **This is the `feature/dnd` branch of [uidbz/fyne](https://github.com/uidbz/fyne), a fork of [Fyne](https://github.com/fyne-io/fyne).**
+>
+> It is upstream `develop` plus **drag and drop**: dragging text, files and custom data between widgets,
+> windows and other applications, on Wayland, X11 and Windows ([fyne-io/fyne#142](https://github.com/fyne-io/fyne/issues/142)).
+> It exists so the feature can be used now and proposed for upstream Fyne. This note is the only change not
+> meant for upstream.
+>
+> - Documentation: [docs/drag-and-drop.md](docs/drag-and-drop.md)
+> - Demo application: [uidbz/fyne-dnd-demo](https://github.com/uidbz/fyne-dnd-demo)
+>
+> | Branch | Contents |
+> |--------|----------|
+> | `develop` | upstream `develop`, unchanged |
+> | `feature/glvideo` | upstream `develop` + `canvas.GLVideo` ([#449](https://github.com/fyne-io/fyne/issues/449)) |
+> | `feature/dnd` | upstream `develop` + drag and drop ([#142](https://github.com/fyne-io/fyne/issues/142)) |
+> | `tie` | upstream `develop` + both features + changes for the [tie-gui](https://github.com/uidbz/tie-gui) applications |
+
 <p align="center">
   <a href="https://pkg.go.dev/fyne.io/fyne/v2?tab=doc" title="Go API Reference" rel="nofollow"><img src="https://img.shields.io/badge/go-documentation-blue.svg?style=flat" alt="Go API Reference"></a>
   <a href="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" title="Latest Release" rel="nofollow"><img src="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" alt="Latest Release"></a>
