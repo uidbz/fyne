@@ -17,8 +17,8 @@ func TestX11_Formats(t *testing.T) {
 	got := map[string][]byte{}
 	var order []string
 	for _, f := range x11Formats(drag) {
-		got[f.mime] = f.data
-		order = append(order, f.mime)
+		got[f.Name] = f.Data
+		order = append(order, f.Name)
 	}
 	assert.Equal(t, []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING",
 		"application/x-a", dnd.SessionType()}, order)

@@ -53,7 +53,8 @@ type gLDriver struct {
 	trayStart, trayStop func()     // shut down the system tray, if used
 	systrayMenu         *fyne.Menu // cache the menu set so we know when to refresh
 
-	drag *dragOut // the drag and drop operation started by one of our windows, if any
+	drag        *dragOut // the drag and drop operation started by one of our windows, if any
+	afterEvents []func() // work to run after the current batch of input events
 }
 
 // Declare conformity with Driver

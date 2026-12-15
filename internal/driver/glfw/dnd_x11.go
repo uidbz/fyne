@@ -32,7 +32,8 @@ const x11FinishTimeout = 5 * time.Second
 // XDND drags over the windows of other applications.
 type x11Dnd struct {
 	ready   bool
-	windows map[C.ulong]*window
+	windows map[C.ulong]*window // X window to window
+	xids    map[*window]C.ulong // window to X window
 
 	// a drag over one of our windows from another application
 	in        *dnd.LazyData
@@ -44,7 +45,7 @@ type x11Dnd struct {
 	foreign     C.ulong
 }
 
-var x11 = &x11Dnd{windows: map[C.ulong]*window{}}
+var x11 = &x11Dnd{windows: map[C.ulong]*window{}, xids: map[*window]C.ulong{}}
 
 func init() {
 	dndBackends = append(dndBackends, x11)
@@ -70,19 +71,19 @@ func (b *x11Dnd) attach(w *window) error {
 	if xid == 0 || C.fyneX11Attach(xid) != 0 {
 		return errors.New("could not register the window for drops")
 	}
-	w.dndXID = uint64(xid)
+	b.xids[w] = xid
 	b.windows[xid] = w
 	return nil
 }
 
 func (b *x11Dnd) detach(w *window) {
-	xid := C.ulong(w.dndXID)
+	xid := b.xids[w]
 	if b.inWindow == w {
 		b.endIncoming()
 	}
 	delete(b.windows, xid)
+	delete(b.xids, w)
 	C.fyneX11Detach(xid)
-	w.dndXID = 0
 }
 
 func (b *x11Dnd) shutdown() {
@@ -206,12 +207,13 @@ func fyneX11GoDrop(xid C.ulong) {
 // route finds the window under the pointer: one of ours, or another
 // application's, which then receives the drag as an XDND source.
 func (b *x11Dnd) route(drag *dragOut, src *window, pos fyne.Position, mods fyne.KeyModifier) (*window, fyne.Position) {
-	if src.dndXID == 0 {
+	srcXID := b.xids[src]
+	if srcXID == 0 {
 		return src.routeDndTarget(pos)
 	}
 
 	var rootX, rootY C.int
-	C.fyneX11ToRoot(C.ulong(src.dndXID), C.int(scale.ToScreenCoordinate(src.canvas, pos.X)),
+	C.fyneX11ToRoot(srcXID, C.int(scale.ToScreenCoordinate(src.canvas, pos.X)),
 		C.int(scale.ToScreenCoordinate(src.canvas, pos.Y)), &rootX, &rootY)
 
 	var version C.int
@@ -257,9 +259,9 @@ func (b *x11Dnd) beginSource(drag *dragOut) bool {
 	cDatas := unsafe.Slice((**C.uchar)(datas), count)
 	cLens := unsafe.Slice((*C.size_t)(lens), count)
 	for i, f := range formats {
-		cNames[i] = C.CString(f.mime)
-		cDatas[i] = (*C.uchar)(C.CBytes(f.data))
-		cLens[i] = C.size_t(len(f.data))
+		cNames[i] = C.CString(f.Name)
+		cDatas[i] = (*C.uchar)(C.CBytes(f.Data))
+		cLens[i] = C.size_t(len(f.Data))
 	}
 	defer func() {
 		for i := range formats {
@@ -339,24 +341,24 @@ func fyneX11GoSourceFinished(accepted C.int, action C.ulong) {
 }
 
 // x11Formats lists the content of a drag as X11 selection targets.
-func x11Formats(drag *dragOut) []nativeFormat {
-	var formats []nativeFormat
+func x11Formats(drag *dragOut) []dnd.Format {
+	var formats []dnd.Format
 	for _, t := range nativeTypes(drag) {
 		if dnd.IsSessionType(t) {
-			formats = append(formats, nativeFormat{t, []byte{1}})
+			formats = append(formats, dnd.Format{Name: t, Data: []byte{1}})
 			continue
 		}
 		data := drag.data.Data(t)
 		if t == fyne.MimeTypeText {
 			for _, name := range []string{"text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT"} {
-				formats = append(formats, nativeFormat{name, data})
+				formats = append(formats, dnd.Format{Name: name, Data: data})
 			}
 			if latin1, ok := toLatin1(data); ok {
-				formats = append(formats, nativeFormat{"STRING", latin1})
+				formats = append(formats, dnd.Format{Name: "STRING", Data: latin1})
 			}
 			continue
 		}
-		formats = append(formats, nativeFormat{t, data})
+		formats = append(formats, dnd.Format{Name: t, Data: data})
 	}
 	return formats
 }

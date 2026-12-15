@@ -42,12 +42,6 @@ type dragRouter interface {
 	end(drag *dragOut)
 }
 
-// nativeFormat is one format of an outgoing drag, as named on the platform.
-type nativeFormat struct {
-	mime string
-	data []byte
-}
-
 // dndBackends is populated by build-tagged init() functions in the native
 // backend files.
 var dndBackends []dndBackend
@@ -92,5 +86,15 @@ func (w *window) detachDnd() {
 func shutdownDnd() {
 	for _, b := range dndBackends {
 		b.shutdown()
+	}
+}
+
+// processAfterEvents runs the work queued by a backend for after the current
+// batch of input events has been processed and drawn.
+func (d *gLDriver) processAfterEvents() {
+	for len(d.afterEvents) > 0 {
+		f := d.afterEvents[0]
+		d.afterEvents = d.afterEvents[1:]
+		f()
 	}
 }
