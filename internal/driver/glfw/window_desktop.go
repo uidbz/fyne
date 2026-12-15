@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unsafe"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -112,6 +113,8 @@ type window struct {
 
 	dndIn             *dnd.Session      // a drag over this window, if any
 	dndAttached       bool              // registered with the native drag and drop backend
+	dndPos            fyne.Position     // position of the last drag update over this window
+	dndSurface        unsafe.Pointer    // native surface registered with the backend
 	dragSourceAsked   bool              // DragStarted was asked during the current press
 	mouseDowned       desktop.Mouseable // object that received the primary MouseDown
 	mouseDownedOffset fyne.Position     // canvas position of mouseDowned

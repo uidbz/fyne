@@ -86,6 +86,7 @@ type window struct {
 
 	dndIn             *dnd.Session      // a drag over this window, if any
 	dndAttached       bool              // registered with a native drag and drop backend (never on the web)
+	dndPos            fyne.Position     // position of the last drag update over this window
 	dragSourceAsked   bool              // DragStarted was asked during the current press
 	mouseDowned       desktop.Mouseable // object that received the primary MouseDown
 	mouseDownedOffset fyne.Position     // canvas position of mouseDowned
