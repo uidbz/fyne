@@ -67,6 +67,11 @@ func (s *selectable) DoubleTapped(p *fyne.PointEvent) {
 
 // dragSelect extends the selection to follow a pointer drag, starting one if needed.
 func (s *selectable) dragSelect(d *fyne.DragEvent) {
+	if s.pressInSelection {
+		// the selection was not dragged away, so select from the press instead
+		s.pressInSelection = false
+		s.selecting = false
+	}
 	if !s.selecting || s.selectEnded {
 		s.selectEnded = false
 		s.updateMousePointer(d.Position)
@@ -88,6 +93,7 @@ func (s *selectable) MouseDown(m *desktop.MouseEvent) {
 		return
 	}
 	s.grabFocus()
+	s.pressInSelection = false
 	if s.selecting && m.Button == desktop.MouseButtonPrimary {
 		if s.covers(m.Position) {
 			s.pressInSelection = true // the selection may be dragged

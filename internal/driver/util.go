@@ -249,3 +249,22 @@ func isClipWithRenderer(o fyne.CanvasObject, r fyne.WidgetRenderer) bool {
 	_, clip := r.(interface{ IsClip() })
 	return clip
 }
+
+// HasDraggableInside reports whether the topmost fyne.Draggable at pos, found
+// with findDraggable, is a descendant of obj. Such a Draggable, like the scroll
+// bar of an Entry, takes the gesture before obj can start a drag and drop.
+func HasDraggableInside(obj fyne.CanvasObject, pos fyne.Position, findDraggable func(fyne.Position) fyne.CanvasObject) bool {
+	draggable := findDraggable(pos)
+	if draggable == nil || draggable == obj {
+		return false
+	}
+
+	inside := false
+	WalkCompleteObjectTree(obj, func(o fyne.CanvasObject, _, _ fyne.Position, _ fyne.Size) bool {
+		if o == draggable && o != obj {
+			inside = true
+		}
+		return inside
+	}, nil)
+	return inside
+}

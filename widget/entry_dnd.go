@@ -18,7 +18,7 @@ type entryDrag struct {
 //
 // Since: 2.9
 func (e *Entry) DragStarted(d *fyne.DragEvent) *fyne.DragContent {
-	if e.Disabled() || e.Password || e.sel == nil {
+	if !e.canDragSelection() || e.sel == nil {
 		return nil
 	}
 	e.syncSelectable()
@@ -138,6 +138,12 @@ func (e *Entry) Dropped(ev *fyne.DropEvent) {
 	e.syncSelectable()
 	e.insertText(text)
 	e.requestFocus()
+}
+
+// canDragSelection reports whether the selection can be dragged out. On
+// mobile a drag scrolls the entry instead.
+func (e *Entry) canDragSelection() bool {
+	return !e.Disabled() && !e.Password && !fyne.CurrentDevice().IsMobile()
 }
 
 // textPosition converts a position relative to this entry into the coordinate

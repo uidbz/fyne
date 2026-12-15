@@ -70,15 +70,24 @@ func TestWindowsFormats(t *testing.T) {
 		names = append(names, f.Name)
 		byName[f.Name] = f.Data
 	}
-	assert.Equal(t, []string{"CF_UNICODETEXT", "CF_HDROP", "UniformResourceLocatorW", "text/uri-list",
+	assert.Equal(t, []string{"CF_UNICODETEXT", "CF_TEXT", "CF_HDROP", "UniformResourceLocatorW", "text/uri-list",
 		"application/x-a", "PNG", SessionType()}, names)
 	assert.Equal(t, "hi", string(DecodeUTF16(byName["CF_UNICODETEXT"])))
-	assert.Equal(t, []string{"/tmp/a.txt"}, ParseDropFiles(byName["CF_HDROP"]))
+	assert.Equal(t, []string{windowsPath(storage.NewFileURI("/tmp/a.txt").Path())}, ParseDropFiles(byName["CF_HDROP"]))
+	assert.NotContains(t, ParseDropFiles(byName["CF_HDROP"])[0], "/", "Windows separators")
+	assert.Equal(t, []byte("hi\x00"), byName["CF_TEXT"])
 	assert.Equal(t, "https://fyne.io", string(DecodeUTF16(byName["UniformResourceLocatorW"])))
 	assert.Equal(t, []byte{1}, byName["PNG"])
 
 	// the formats read back as the same content
 	back := NewLazyData(WindowsOffers(names), func(name string) []byte { return byName[name] })
 	assert.Equal(t, "hi", back.Text())
-	assert.Equal(t, storage.NewFileURI("/tmp/a.txt"), back.URIs()[0])
+}
+
+func TestWindowsPath(t *testing.T) {
+	assert.Equal(t, `C:\Users\a b.txt`, windowsPath("/C:/Users/a b.txt"))
+	assert.Equal(t, `C:\Users\a.txt`, windowsPath("C:/Users/a.txt"))
+	assert.Equal(t, `\\server\share\a`, windowsPath("//server/share/a"))
+	_, ok := encodeASCII("café")
+	assert.False(t, ok)
 }

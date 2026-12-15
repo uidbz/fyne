@@ -10,8 +10,8 @@ import (
 //
 // Since: 2.9
 func (l *Label) DragStarted(d *fyne.DragEvent) *fyne.DragContent {
-	if !l.Selectable || l.selection == nil {
-		return nil
+	if !l.Selectable || l.selection == nil || fyne.CurrentDevice().IsMobile() {
+		return nil // on mobile a drag scrolls
 	}
 
 	text := l.selection.SelectedText()
