@@ -124,7 +124,7 @@ func fyneWlEnter(surface C.uintptr_t, x, y C.double, types **C.char, count C.int
 		wlDnd.in = dnd.NewLazyData(dnd.NormalizeTypes(names), wlFetch)
 		data = wlDnd.in
 	}
-	return C.uint32_t(toWlAction(w.dndEnter(w.wlPosition(x, y), data, allowed, w.driver.currentKeyModifiers)))
+	return C.uint32_t(toWlAction(w.dndEnter(w.wlPosition(x, y), data, allowed, fyne.DragNone, w.driver.currentKeyModifiers)))
 }
 
 //export fyneWlMotion
@@ -266,29 +266,24 @@ func fyneWlDragEnded(action C.uint32_t) {
 	}, false)
 }
 
-type wlFormat struct {
-	mime string
-	data []byte
-}
-
 // wlFormats lists the content of a drag in the formats offered on Wayland,
 // including those XWayland maps to X11 targets.
-func wlFormats(drag *dragOut) []wlFormat {
-	var formats []wlFormat
+func wlFormats(drag *dragOut) []nativeFormat {
+	var formats []nativeFormat
 	for _, t := range nativeTypes(drag) {
 		if dnd.IsSessionType(t) {
-			formats = append(formats, wlFormat{t, []byte{1}})
+			formats = append(formats, nativeFormat{t, []byte{1}})
 			continue
 		}
 
 		data := drag.data.Data(t)
 		if t == fyne.MimeTypeText {
 			for _, name := range []string{"text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "TEXT"} {
-				formats = append(formats, wlFormat{name, data})
+				formats = append(formats, nativeFormat{name, data})
 			}
 			continue
 		}
-		formats = append(formats, wlFormat{t, data})
+		formats = append(formats, nativeFormat{t, data})
 	}
 	return formats
 }

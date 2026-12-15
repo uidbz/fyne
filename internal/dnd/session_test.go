@@ -299,3 +299,19 @@ func assertEvents(t *testing.T, got, want []string) {
 		}
 	}
 }
+
+func TestSession_Requested(t *testing.T) {
+	log := &eventLog{}
+	tgt := newTarget(log, true)
+	c := testCanvas(tgt)
+	s := NewSession(textData(), fyne.DragCopy|fyne.DragMove)
+	s.SetRequested(fyne.DragMove)
+
+	if a := s.Move(c, fyne.NewPos(10, 10), 0); a != fyne.DragMove {
+		t.Fatalf("requested move: got %v", a)
+	}
+	s.SetRequested(fyne.DragLink) // not allowed
+	if a := s.Move(c, fyne.NewPos(11, 10), 0); a != fyne.DragCopy {
+		t.Fatalf("requested action not allowed: got %v", a)
+	}
+}

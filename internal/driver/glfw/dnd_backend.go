@@ -26,6 +26,28 @@ type dndBackend interface {
 	shutdown()
 }
 
+// dragRouter is implemented by backends whose outgoing drags stay with the
+// in-process engine, because GLFW keeps reporting the pointer (X11), and that
+// can take them to the windows of other applications.
+type dragRouter interface {
+	// route maps a drag position, relative to src, to one of our windows and
+	// the position within it. Over another application's window it reports
+	// the drag to that window and returns nil.
+	route(drag *dragOut, src *window, pos fyne.Position, mods fyne.KeyModifier) (*window, fyne.Position)
+	// drop completes the drag over another application's window. It returns
+	// false when there is none accepting it, otherwise it calls
+	// gLDriver.finishDrag once that window has taken the data.
+	drop(drag *dragOut) bool
+	// end leaves any other application's window and releases the drag.
+	end(drag *dragOut)
+}
+
+// nativeFormat is one format of an outgoing drag, as named on the platform.
+type nativeFormat struct {
+	mime string
+	data []byte
+}
+
 // dndBackends is populated by build-tagged init() functions in the native
 // backend files.
 var dndBackends []dndBackend

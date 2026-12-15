@@ -27,6 +27,8 @@ type Session struct {
 	hover    fyne.DropHoverable // target when it also implements DropHoverable
 	rejected fyne.CanvasObject  // target that returned false, it is not asked again until the pointer leaves it
 	action   fyne.DragAction    // last negotiated action for the current target
+
+	requested fyne.DragAction // the action the source asked for, if it says
 }
 
 // NewSession begins tracking a drag that offers the given content, with the
@@ -58,6 +60,13 @@ func (s *Session) SetAllowed(allowed fyne.DragAction) {
 	s.allowed = allowed
 }
 
+// SetRequested records the action the source asks for, as some platforms
+// let the source apply the modifier keys. It is used when it is allowed and
+// the modifier keys do not ask for another.
+func (s *Session) SetRequested(action fyne.DragAction) {
+	s.requested = action
+}
+
 // Action returns the last negotiated action, fyne.DragNone when nothing accepts.
 func (s *Session) Action() fyne.DragAction {
 	return s.action
@@ -73,7 +82,7 @@ func (s *Session) Accepted() bool {
 // the negotiated action (fyne.DragNone when no target accepts the drag).
 func (s *Session) Move(c Canvas, abs fyne.Position, mods fyne.KeyModifier) fyne.DragAction {
 	obj, pos := findTarget(c, abs)
-	action := NegotiateAction(s.allowed, mods)
+	action := s.negotiate(mods)
 
 	switch {
 	case obj == nil:
@@ -136,9 +145,19 @@ func (s *Session) Drop(c Canvas, abs fyne.Position, mods fyne.KeyModifier) (fyne
 		return fyne.DragNone, false
 	}
 
-	s.action = NegotiateAction(s.allowed, mods)
+	s.action = s.negotiate(mods)
 	target.Dropped(s.event(abs, pos, s.action))
 	return s.action, true
+}
+
+func (s *Session) negotiate(mods fyne.KeyModifier) fyne.DragAction {
+	if requested := requestedAction(mods); requested != fyne.DragNone && s.allowed&requested != 0 {
+		return requested
+	}
+	if s.requested != fyne.DragNone && s.allowed&s.requested != 0 {
+		return s.requested
+	}
+	return firstAllowed(s.allowed)
 }
 
 func (s *Session) exitTarget() {

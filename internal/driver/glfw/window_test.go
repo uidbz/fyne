@@ -44,6 +44,9 @@ func TestMain(m *testing.M) {
 	}
 
 	d.init()
+	// Native drag and drop would register test windows with the desktop and
+	// change how drops arrive, the backends are tested separately.
+	dndBackends = nil
 
 	waitForStart := make(chan struct{})
 	go func() {

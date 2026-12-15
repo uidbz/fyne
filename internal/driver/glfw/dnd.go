@@ -47,6 +47,9 @@ type dragOut struct {
 
 	over    *window // in-process: the window running a dndIn session for this drag
 	preview *dragPreview
+	dropped bool // dropped onto another application, waiting for it to take the data
+
+	router dragRouter // takes an in-process drag to other applications, if available
 }
 
 // tryStartDrag asks the DragSource under the press position for content and,
@@ -80,6 +83,9 @@ func (w *window) tryStartDrag(src fyne.DragSource, ev *fyne.DragEvent) bool {
 	}
 
 	drag.mode = dragInProcess
+	if r, ok := activeDndBackend().(dragRouter); ok && w.dndAttached {
+		drag.router = r
+	}
 	drag.preview = newDragPreview(content)
 	d.dragMoved(w, ev.AbsolutePosition, d.currentKeyModifiers)
 	return true
@@ -89,11 +95,11 @@ func (w *window) tryStartDrag(src fyne.DragSource, ev *fyne.DragEvent) bool {
 // pos is relative to the source window's canvas.
 func (d *gLDriver) dragMoved(src *window, pos fyne.Position, mods fyne.KeyModifier) {
 	drag := d.drag
-	if drag == nil || drag.mode != dragInProcess {
+	if drag == nil || drag.mode != dragInProcess || drag.dropped {
 		return
 	}
 
-	target, local := src.routeDndTarget(pos)
+	target, local := drag.route(src, pos, mods)
 	if target != drag.over {
 		if drag.over != nil {
 			drag.over.dndLeave()
@@ -115,21 +121,38 @@ func (d *gLDriver) dragMoved(src *window, pos fyne.Position, mods fyne.KeyModifi
 // dragDropped completes an in-process drag where the pointer was released.
 func (d *gLDriver) dragDropped(src *window, pos fyne.Position, mods fyne.KeyModifier) {
 	drag := d.drag
-	if drag == nil || drag.mode != dragInProcess {
+	if drag == nil || drag.mode != dragInProcess || drag.dropped {
 		return
 	}
 
 	action := fyne.DragNone
-	if target, local := src.routeDndTarget(pos); target != nil {
+	if target, local := drag.route(src, pos, mods); target != nil {
 		if target != drag.over {
 			d.dragMoved(src, pos, mods)
 		}
 		action, _ = target.dndDrop(local, mods)
-	} else if drag.over != nil {
-		drag.over.dndLeave()
+	} else {
+		if drag.over != nil {
+			drag.over.dndLeave()
+		}
+		if drag.router != nil && drag.router.drop(drag) {
+			drag.over = nil
+			drag.dropped = true
+			drag.preview.show(nil, fyne.Position{})
+			return // the other application reports the result
+		}
 	}
 	drag.over = nil
 	d.finishDrag(action)
+}
+
+// route finds the window under an in-process drag, which may also be the
+// window of another application if the backend supports it.
+func (drag *dragOut) route(src *window, pos fyne.Position, mods fyne.KeyModifier) (*window, fyne.Position) {
+	if drag.router != nil {
+		return drag.router.route(drag, src, pos, mods)
+	}
+	return src.routeDndTarget(pos)
 }
 
 // cancelDrag aborts the current drag (Escape key, or its window closed).
@@ -160,6 +183,9 @@ func (d *gLDriver) finishDrag(action fyne.DragAction) {
 	}
 	d.drag = nil
 	drag.preview.show(nil, fyne.Position{})
+	if drag.router != nil {
+		drag.router.end(drag)
+	}
 
 	w := drag.src
 	if drag.mode == dragNative {
@@ -211,13 +237,15 @@ func (w *window) routeDndTarget(pos fyne.Position) (*window, fyne.Position) {
 // -- drags over a window, from our own windows or (via a backend) other apps --
 
 // dndEnter starts a drag over this window, offering the given data with the
-// actions the source allows. It returns the action the window accepts,
-// fyne.DragNone means the drag would be rejected here.
-func (w *window) dndEnter(pos fyne.Position, data fyne.DragData, allowed fyne.DragAction, mods fyne.KeyModifier) fyne.DragAction {
+// actions the source allows and the one it asks for (fyne.DragNone if it does
+// not say). It returns the action the window accepts, fyne.DragNone means the
+// drag would be rejected here.
+func (w *window) dndEnter(pos fyne.Position, data fyne.DragData, allowed, requested fyne.DragAction, mods fyne.KeyModifier) fyne.DragAction {
 	if w.dndIn != nil {
 		w.dndIn.Leave()
 	}
 	w.dndIn = dnd.NewSession(data, allowed)
+	w.dndIn.SetRequested(requested)
 	return w.dndUpdate(pos, mods)
 }
 
