@@ -12,9 +12,11 @@
 > - no texture invalidation on `Image.Resize` for GPU scale modes
 > - a repaint after a compositor-imposed resize on Wayland
 > - packaging: manifest attributes missing from the embedded table
+> - Android: `SetFullScreen` hides the system bars and fills the screen, including around a display cutout
+> - Android: a media session and foreground playback service (`mobile.MediaSessionDriver`)
 >
-> Still to be ported from the old `imgview` branch (they need `dex.go` regenerated with the Android SDK):
-> Android system bars through `SetFullScreen`, and the Android media session and playback service.
+> Android apps must be packaged with the `fyne` command built from this branch, as it carries the
+> Java part (`cmd/fyne/internal/mobile/dex.go`, regenerated with `go generate` and the Android SDK).
 >
 > | Branch | Contents |
 > |--------|----------|
