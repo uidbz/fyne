@@ -1,3 +1,19 @@
+> [!WARNING]
+> **This `imgview` branch of [uidbz/fyne](https://github.com/uidbz/fyne) is replaced by [`tie`](https://github.com/uidbz/fyne/tree/tie).**
+>
+> It was built on the Fyne 2.8 release with GLVideo and changes for the [tie-gui](https://github.com/uidbz/tie-gui)
+> applications. The fork is now organised as:
+>
+> | Branch | Contents |
+> |--------|----------|
+> | `develop` | upstream `develop`, unchanged |
+> | `feature/glvideo` | upstream `develop` + `canvas.GLVideo` ([#449](https://github.com/fyne-io/fyne/issues/449)) |
+> | `feature/dnd` | upstream `develop` + drag and drop ([#142](https://github.com/fyne-io/fyne/issues/142)) |
+> | `tie` | upstream `develop` + both features + changes for the tie-gui applications |
+>
+> This branch is kept, unchanged apart from this note, until tie-gui has switched to `tie`. Its last
+> state before the reorganisation is the tag `archive/imgview-2026-12-15`.
+
 <p align="center">
   <a href="https://pkg.go.dev/fyne.io/fyne/v2?tab=doc" title="Go API Reference" rel="nofollow"><img src="https://img.shields.io/badge/go-documentation-blue.svg?style=flat" alt="Go API Reference"></a>
   <a href="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" title="Latest Release" rel="nofollow"><img src="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" alt="Latest Release"></a>
