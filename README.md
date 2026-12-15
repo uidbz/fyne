@@ -1,3 +1,28 @@
+> [!NOTE]
+> **This is the `tie` branch of [uidbz/fyne](https://github.com/uidbz/fyne), a fork of [Fyne](https://github.com/fyne-io/fyne).**
+>
+> It is the branch the [tie-gui](https://github.com/uidbz/tie-gui) applications build against: upstream `develop`
+> with `feature/glvideo` and `feature/dnd` merged in, plus changes made for the tie-gui applications. Those
+> changes are candidates for upstream too, but live here until they are proposed. Features are developed on
+> their own branches and merged in, so `tie` can be rebuilt from them at any time.
+>
+> Changes only on this branch:
+> - `widget.Table`: `RowInsertGapAt` for drop targeting, and an `OnBackgroundTapped` hook
+> - a 10 minute default texture lifetime on desktop
+> - no texture invalidation on `Image.Resize` for GPU scale modes
+> - a repaint after a compositor-imposed resize on Wayland
+> - packaging: manifest attributes missing from the embedded table
+>
+> Still to be ported from the old `imgview` branch (they need `dex.go` regenerated with the Android SDK):
+> Android system bars through `SetFullScreen`, and the Android media session and playback service.
+>
+> | Branch | Contents |
+> |--------|----------|
+> | `develop` | upstream `develop`, unchanged |
+> | `feature/glvideo` | upstream `develop` + `canvas.GLVideo` ([#449](https://github.com/fyne-io/fyne/issues/449)) |
+> | `feature/dnd` | upstream `develop` + drag and drop ([#142](https://github.com/fyne-io/fyne/issues/142)) |
+> | `tie` | upstream `develop` + both features + changes for the [tie-gui](https://github.com/uidbz/tie-gui) applications |
+
 <p align="center">
   <a href="https://pkg.go.dev/fyne.io/fyne/v2?tab=doc" title="Go API Reference" rel="nofollow"><img src="https://img.shields.io/badge/go-documentation-blue.svg?style=flat" alt="Go API Reference"></a>
   <a href="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" title="Latest Release" rel="nofollow"><img src="https://img.shields.io/github/v/release/fyne-io/fyne?include_prereleases" alt="Latest Release"></a>
